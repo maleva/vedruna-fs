@@ -40,6 +40,37 @@ public class ParsersFfrmTests
     }
 
     [Fact]
+    public void Jornada_con_una_fila_de_descanso_no_deja_numero()
+    {
+        // La fila de descanso fusiona local y resultado en una celda: no
+        // debe heredar el marcador ni el acta del partido anterior, y el
+        // visitante debe caer en su columna.
+        const string html = """
+            <html><body><table>
+              <tr><th>Fecha</th><th>Local</th><th>Resultado</th><th>Visitante</th><th>Acta</th></tr>
+              <tr>
+                <td>13/12/2026</td><td>C.D. Vedruna F.S.</td><td>12 - 1</td>
+                <td>C.D. Ejemplo F.S.</td>
+                <td><a href="ActaPartido.aspx?CodActa=12">Acta</a></td>
+              </tr>
+              <tr>
+                <td>20/12/2026</td><td colspan="2">C.D. Vedruna F.S.</td><td>Descansa</td>
+              </tr>
+            </table></body></html>
+            """;
+
+        var partidos = ParsersFfrm.ParsearJornada(html, 14, UrlJornada);
+
+        Assert.Equal(2, partidos.Count);
+        var descanso = partidos[1];
+        Contiene(descanso.Local, "Vedruna");
+        Contiene(descanso.Visitante, "Descansa");
+        Assert.Null(descanso.GolesLocal);
+        Assert.Null(descanso.GolesVisitante);
+        Assert.Null(descanso.CodActa);
+    }
+
+    [Fact]
     public void ParsearClasificacion_LeePosicionPuntosGolesSancionYRacha()
     {
         var clasificacion = ParsersFfrm.ParsearClasificacion(LeerFixture("clasificacion.html"));
@@ -110,6 +141,43 @@ public class ParsersFfrmTests
         Contiene(Texto(ala.Dorsal), "7");
         Contiene(ala.Posicion ?? string.Empty, "Ala");
         Assert.Contains(equipo.Plantilla, j => j.Nombre.Contains("Sánchez Ortiz", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void Equipo_con_una_fila_sin_numero_no_deja_numero()
+    {
+        // El dorsal de la primera fila ocupa dos filas (rowspan): el
+        // jugador siguiente no tiene dorsal propio y no debe heredar el
+        // 12, ni desplazar su nombre y posición de columna.
+        const string html = """
+            <html><body>
+              <h1>C.D. Vedruna F.S.</h1>
+              <table>
+                <tr><th>Dorsal</th><th>Jugador</th><th>Posición</th><th>Partidos</th></tr>
+                <tr>
+                  <td rowspan="2">12</td><td>Pérez García, Juan</td><td>Ala</td><td>13</td>
+                </tr>
+                <tr>
+                  <td>Ruiz Sánchez, Mario</td><td>Pívot</td><td>10</td>
+                </tr>
+                <tr>
+                  <td></td><td>Sánchez Ortiz, Diego</td><td>Portero</td><td>13</td>
+                </tr>
+              </table>
+            </body></html>
+            """;
+
+        var equipo = ParsersFfrm.ParsearEquipo(html, UrlEquipo);
+
+        Assert.Equal(3, equipo.Plantilla.Count);
+        Assert.Equal<int?>(12, equipo.Plantilla[0].Dorsal);
+
+        var sinDorsal = equipo.Plantilla[1];
+        Contiene(sinDorsal.Nombre, "Ruiz Sánchez");
+        Assert.Null(sinDorsal.Dorsal);
+        Contiene(sinDorsal.Posicion ?? string.Empty, "Pívot");
+
+        Assert.Null(equipo.Plantilla[2].Dorsal);
     }
 
     [Fact]
