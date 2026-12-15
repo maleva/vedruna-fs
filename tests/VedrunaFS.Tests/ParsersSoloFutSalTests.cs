@@ -73,11 +73,46 @@ public class ParsersSoloFutSalTests
         Assert.Null(pendiente.GolesVisitante);
         Assert.Equal<DateTime?>(new DateTime(2026, 12, 20, 0, 0, 0), pendiente.FechaHora);
 
-        // Un partido a las 12:00 con «vs» no es un marcador 12-0.
+        // Un partido a las 12:00 con «vs» no es un marcador 12-0, y su
+        // fecha ISO «2026-12-20» no se lee como «26-12-20» (2020), que
+        // lo ordenaba antes que el Vedruna-Roldán de su jornada.
         var mediodia = partidos[3];
+        Contiene(mediodia.Local, "Ejemplo");
         Assert.Null(mediodia.GolesLocal);
         Assert.Null(mediodia.GolesVisitante);
         Assert.Equal<DateTime?>(new DateTime(2026, 12, 20, 12, 0, 0), mediodia.FechaHora);
+    }
+
+    [Fact]
+    public void ParsearCalendario_EquipoConPalabraEquipoYFechaPabellonMarcados()
+    {
+        // «Equipo Juvenil F.S.» no es una cabecera repetida aunque
+        // contenga la palabra «equipo» (igual que «Equipo 01 F.S.» en
+        // el calendario de 16 equipos). Sin columnas de fecha ni
+        // pabellón, se leen de los elementos marcados como tales.
+        const string html = """
+            <html><body>
+            <h2>Jornada 14</h2>
+            <table>
+              <tr><th>Local</th><th>Resultado</th><th>Visitante</th></tr>
+              <tr>
+                <td>Equipo Juvenil F.S.</td><td>-</td><td>C.D. Vedruna F.S.</td>
+                <td class="fecha">2026-12-20</td>
+                <td><span class="hora-partido">12:00</span></td>
+                <td><span class="pabellon">Pabellón Ejemplo</span></td>
+              </tr>
+            </table>
+            </body></html>
+            """;
+
+        var partido = Assert.Single(
+            ParsersSoloFutSal.ParsearCalendario(html, UrlCalendario));
+
+        Assert.Equal(14, partido.Jornada);
+        Contiene(partido.Local, "Equipo Juvenil");
+        Assert.Equal<DateTime?>(
+            new DateTime(2026, 12, 20, 12, 0, 0), partido.FechaHora);
+        Contiene(partido.Pabellon ?? string.Empty, "Ejemplo");
     }
 
     [Fact]
