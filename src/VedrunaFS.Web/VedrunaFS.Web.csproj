@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <!--
+    VedrunaFS.Web: sitio web (Razor Pages) que presenta los datos de la
+    competición extraídos de ffrm.es por VedrunaFS.Extractor.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>VedrunaFS.Web</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\VedrunaFS.Core\VedrunaFS.Core.csproj" />
+    <ProjectReference Include="..\VedrunaFS.Extractor\VedrunaFS.Extractor.csproj" />
+  </ItemGroup>
+
+</Project>
