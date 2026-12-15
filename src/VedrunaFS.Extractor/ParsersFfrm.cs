@@ -313,7 +313,11 @@ public static partial class ParsersFfrm
                 }
             }
 
-            var codActa = BuscarCodActaEnlaces(fila[0].Nodo.ParentNode);
+            // Nodo de la fila (la primera celda puede ser un hueco de
+            // alineación cuyo nodo ya es la fila): el acta se busca solo
+            // en esta fila, nunca en la anterior.
+            var nodoFila = fila[0].Nodo.Name == "tr" ? fila[0].Nodo : fila[0].Nodo.ParentNode;
+            var codActa = BuscarCodActaEnlaces(nodoFila);
             var fecha = ParsearFecha(
                 TextoCelda(fila, columnas, "fecha"),
                 TextoCelda(fila, columnas, "hora"));
@@ -629,6 +633,13 @@ public static partial class ParsersFfrm
     {
         foreach (var celda in fila)
         {
+            // Los huecos de alineación apuntan a la fila entera: saltarlos
+            // para no contar dos veces la imagen de otra celda.
+            if (EsHueco(celda))
+            {
+                continue;
+            }
+
             var imagenes = celda.Nodo.SelectNodes(".//img");
             if (imagenes is null)
             {
@@ -789,7 +800,11 @@ public static partial class ParsersFfrm
             return mapa;
         }
 
-        var celdas = CeldasDe(filaCabecera);
+        // Índices sobre la rejilla expandida (colspan/rowspan), igual que
+        // las filas de datos, para que cada columna caiga en su sitio.
+        var celdas = ExpandirTabla(tabla)
+            .FirstOrDefault(f => f.NodoFila == filaCabecera).Celdas
+            ?? CeldasDe(filaCabecera);
         for (var i = 0; i < celdas.Count; i++)
         {
             var campo = ClasificarCabecera(celdas[i].Texto);
@@ -858,7 +873,7 @@ public static partial class ParsersFfrm
         }
 
         var pasadaCabecera = cabecera is null;
-        foreach (var nodoFila in nodosFila)
+        foreach (var (nodoFila, celdas) in ExpandirTabla(tabla))
         {
             if (!pasadaCabecera)
             {
@@ -870,7 +885,6 @@ public static partial class ParsersFfrm
                 continue;
             }
 
-            var celdas = CeldasDe(nodoFila);
             if (celdas.Count > 0 && celdas.Any(c => !string.IsNullOrWhiteSpace(c.Texto)))
             {
                 filas.Add(celdas);
@@ -891,6 +905,112 @@ public static partial class ParsersFfrm
 
         return celdas.Select(c => new Celda(Limpiar(c.InnerText), c)).ToList();
     }
+
+    /// <summary>
+    /// Expande una tabla a rejilla teniendo en cuenta <c>colspan</c> y
+    /// <c>rowspan</c>: cada celda cae en su columna real aunque la fila
+    /// traiga celdas fusionadas o le falte la celda que ocupa una de la
+    /// fila anterior. Las columnas cubiertas por una celda fusionada o
+    /// heredada quedan como hueco sin texto (nodo = la propia fila), de
+    /// modo que una fila sin número —un jugador sin dorsal, un equipo
+    /// que descansa— deja ese campo a <c>null</c> en vez de arrastrar el
+    /// valor de la fila anterior o leer el de la columna siguiente.
+    /// </summary>
+    private static List<(HtmlNode NodoFila, List<Celda> Celdas)> ExpandirTabla(HtmlNode tabla)
+    {
+        var resultado = new List<(HtmlNode, List<Celda>)>();
+        var nodosFila = tabla.SelectNodes(".//tr");
+        if (nodosFila is null)
+        {
+            return resultado;
+        }
+
+        // Columna → filas que aún quedan ocupadas por un rowspan anterior.
+        var ocupadas = new Dictionary<int, int>();
+        foreach (var nodoFila in nodosFila)
+        {
+            var crudas = CeldasDe(nodoFila);
+            var fila = new List<Celda>();
+            var columna = 0;
+            var indice = 0;
+            var registradasEnEstaFila = new HashSet<int>();
+            while (indice < crudas.Count)
+            {
+                if (ocupadas.TryGetValue(columna, out var restantes) && restantes > 0)
+                {
+                    // Hueco heredado: alinea la fila, pero no aporta valor.
+                    fila.Add(new Celda(null, nodoFila));
+                    if (restantes == 1)
+                    {
+                        ocupadas.Remove(columna);
+                    }
+                    else
+                    {
+                        ocupadas[columna] = restantes - 1;
+                    }
+
+                    columna++;
+                    continue;
+                }
+
+                var celda = crudas[indice++];
+                var colspan = ExtensionCelda(celda.Nodo, "colspan");
+                var rowspan = ExtensionCelda(celda.Nodo, "rowspan");
+                fila.Add(celda);
+                for (var k = 1; k < colspan; k++)
+                {
+                    // Columnas tapadas por la fusión: hueco sin valor.
+                    fila.Add(new Celda(null, nodoFila));
+                }
+
+                if (rowspan > 1)
+                {
+                    for (var k = 0; k < colspan; k++)
+                    {
+                        ocupadas[columna + k] = rowspan - 1;
+                        registradasEnEstaFila.Add(columna + k);
+                    }
+                }
+
+                columna += colspan;
+            }
+
+            // Rowspans pisados por un colspan de esta fila (HTML irregular):
+            // se descartan para que no reaparezcan en la siguiente.
+            foreach (var columnaPisada in ocupadas.Keys
+                         .Where(c => c < columna && !registradasEnEstaFila.Contains(c)).ToList())
+            {
+                ocupadas.Remove(columnaPisada);
+            }
+
+            // Rowspans en columnas más allá del final de esta fila: cuentan
+            // igualmente como fila transcurrida.
+            foreach (var columnaOcupada in ocupadas.Keys.Where(c => c >= columna).ToList())
+            {
+                if (ocupadas[columnaOcupada] == 1)
+                {
+                    ocupadas.Remove(columnaOcupada);
+                }
+                else
+                {
+                    ocupadas[columnaOcupada]--;
+                }
+            }
+
+            resultado.Add((nodoFila, fila));
+        }
+
+        return resultado;
+    }
+
+    /// <summary>Valor de <c>colspan</c>/<c>rowspan</c> de una celda, entre 1 y 50.</summary>
+    private static int ExtensionCelda(HtmlNode celda, string atributo) =>
+        int.TryParse(celda.GetAttributeValue(atributo, "1"), out var valor)
+            ? Math.Clamp(valor, 1, 50)
+            : 1;
+
+    /// <summary>Indica si una celda de la rejilla es un hueco de alineación sin valor propio.</summary>
+    private static bool EsHueco(Celda celda) => celda.Nodo.Name == "tr";
 
     /// <summary>Texto de la celda de un campo en una fila, o <c>null</c> si no hay columna o está vacía.</summary>
     private static string? TextoCelda(List<Celda> fila, Dictionary<string, int> columnas, string campo)
@@ -959,17 +1079,21 @@ public static partial class ParsersFfrm
     /// </summary>
     private static IEnumerable<(string Etiqueta, string Valor)> LeerEtiquetasValor(HtmlDocument doc)
     {
-        var filas = doc.DocumentNode.SelectNodes("//tr");
-        if (filas is not null)
+        // Sobre la rejilla expandida: una etiqueta heredada por rowspan
+        // queda como hueco y no se empareja con el valor de otra fila.
+        var tablas = doc.DocumentNode.SelectNodes("//table");
+        if (tablas is not null)
         {
-            foreach (var fila in filas)
+            foreach (var tabla in tablas)
             {
-                var celdas = CeldasDe(fila);
-                if (celdas.Count >= 2
-                    && !string.IsNullOrWhiteSpace(celdas[0].Texto)
-                    && !string.IsNullOrWhiteSpace(celdas[1].Texto))
+                foreach (var (_, celdas) in ExpandirTabla(tabla))
                 {
-                    yield return (celdas[0].Texto!, celdas[1].Texto!);
+                    if (celdas.Count >= 2
+                        && !string.IsNullOrWhiteSpace(celdas[0].Texto)
+                        && !string.IsNullOrWhiteSpace(celdas[1].Texto))
+                    {
+                        yield return (celdas[0].Texto!, celdas[1].Texto!);
+                    }
                 }
             }
         }
