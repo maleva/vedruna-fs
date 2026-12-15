@@ -11,11 +11,9 @@
         ("/Index", "Inicio"),
         ("/Clasificacion", "Clasificación"),
         ("/Resultados", "Resultados"),
-        ("/Goleadores", "Goleadores"),
-        ("/Sanciones", "Sanciones"),
-        ("/Plantilla", "Plantilla"),
         ("/Calendario", "Calendario"),
         ("/Novedades", "Novedades"),
+        ("/Sobre", "Sobre esta web"),
         ("/Actualizar", "Actualizar"),
     };
 }
@@ -52,10 +50,9 @@
     <footer class="pie">
         <div class="contenedor">
             <p>
-                Resultados, calendario y clasificación de
-                <a href="https://salacanario.es/murcia-primera-preferente-autonomica" target="_blank" rel="noopener">SoloFutSal (salacanario.es)</a>;
-                goleadores, sanciones, plantilla y actas de
-                <a href="https://www.ffrm.es" target="_blank" rel="noopener">ffrm.es</a>.
+                Datos de
+                <a href="https://salacanario.es/murcia-primera-preferente-autonomica" target="_blank" rel="noopener">SoloFutSal (salacanario.es)</a>,
+                citados según sus condiciones para clubes.
                 @if (datos?.ActualizadoEl is { } actualizadoEl)
                 {
                     <text>Actualizados el @Formato.FechaHora(actualizadoEl).</text>
