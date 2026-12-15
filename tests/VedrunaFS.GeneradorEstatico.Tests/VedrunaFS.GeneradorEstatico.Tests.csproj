@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Pruebas del generador estático para GitHub Pages. Sin red: los datos
+    salen de los fixtures HTML de SoloFutSal (copiados de
+    tests/VedrunaFS.Tests/Fixtures, mismos archivos de ejemplo) y de
+    objetos construidos en el propio código de prueba.
+    Al copiarlo al repositorio va en
+    tests/VedrunaFS.GeneradorEstatico.Tests/.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\VedrunaFS.GeneradorEstatico\VedrunaFS.GeneradorEstatico.csproj" />
+    <ProjectReference Include="..\..\src\VedrunaFS.Extractor\VedrunaFS.Extractor.csproj" />
+  </ItemGroup>
+
+  <!-- Fixtures HTML propios, mínimos y sin red: se copian a la salida
+       para que las pruebas los lean junto al ensamblado de pruebas. -->
+  <ItemGroup>
+    <None Update="Fixtures\*.html">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+</Project>
