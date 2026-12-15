@@ -51,20 +51,20 @@
 
     <footer class="pie">
         <div class="contenedor">
-            @if (datos?.ActualizadoEl is { } actualizadoEl)
-            {
-                <p>
-                    Datos de <a href="https://www.ffrm.es" target="_blank" rel="noopener">ffrm.es</a>,
-                    actualizados el @Formato.FechaHora(actualizadoEl).
-                </p>
-            }
-            else
-            {
-                <p>
-                    Datos de <a href="https://www.ffrm.es" target="_blank" rel="noopener">ffrm.es</a>,
-                    aún sin extraer.
-                </p>
-            }
+            <p>
+                Resultados, calendario y clasificación de
+                <a href="https://salacanario.es/murcia-primera-preferente-autonomica" target="_blank" rel="noopener">SoloFutSal (salacanario.es)</a>;
+                goleadores, sanciones, plantilla y actas de
+                <a href="https://www.ffrm.es" target="_blank" rel="noopener">ffrm.es</a>.
+                @if (datos?.ActualizadoEl is { } actualizadoEl)
+                {
+                    <text>Actualizados el @Formato.FechaHora(actualizadoEl).</text>
+                }
+                else
+                {
+                    <text>Aún sin extraer.</text>
+                }
+            </p>
         </div>
     </footer>
 
