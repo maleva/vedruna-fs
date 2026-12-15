@@ -42,18 +42,19 @@ public sealed class IndexModel : PaginaBase
             .Where(UtilidadesEquipo.JuegaElObjetivo)
             .ToList();
 
-        // Último jugado: el de fecha más reciente (sin fecha, por jornada).
+        // Último jugado y próximo por jornada asignada y, a igualdad,
+        // por fecha (mismo criterio que el generador estático): si las
+        // fechas no constan, manda la jornada, no el orden de la lista.
         UltimoPartido = partidosEquipo
             .Where(partido => partido.Jugado)
-            .OrderByDescending(partido => partido.FechaHora ?? DateTime.MinValue)
-            .ThenByDescending(partido => partido.Jornada)
+            .OrderByDescending(partido => partido.Jornada)
+            .ThenByDescending(partido => partido.FechaHora ?? DateTime.MinValue)
             .FirstOrDefault();
 
-        // Próximo: el no jugado con fecha más cercana (sin fecha, al final).
         ProximoPartido = partidosEquipo
             .Where(partido => !partido.Jugado)
-            .OrderBy(partido => partido.FechaHora ?? DateTime.MaxValue)
-            .ThenBy(partido => partido.Jornada)
+            .OrderBy(partido => partido.Jornada)
+            .ThenBy(partido => partido.FechaHora ?? DateTime.MaxValue)
             .FirstOrDefault();
 
         NovedadesRecientes = Segura(Datos.Novedades)
