@@ -1,0 +1,33 @@
+name: Compilar y probar VedrunaFS
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v4
+
+      - name: Instalar .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Restaurar paquetes
+        run: dotnet restore VedrunaFS.slnx
+
+      - name: Compilar
+        run: dotnet build VedrunaFS.slnx --no-restore
+
+      # Las pruebas usan fixtures HTML locales: no se hace ninguna
+      # extracción en vivo ni petición a ffrm.es en CI.
+      - name: Ejecutar pruebas
+        run: dotnet test VedrunaFS.slnx --no-build --verbosity normal
