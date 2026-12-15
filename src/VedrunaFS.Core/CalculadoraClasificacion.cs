@@ -1,8 +1,8 @@
 namespace VedrunaFS.Core;
 
 /// <summary>
-/// Cálculos derivados de la clasificación. La tabla que publica la
-/// federación no siempre trae goles a favor/en contra; en ese caso se
+/// Cálculos derivados de la clasificación. La tabla de SoloFutSal no
+/// siempre trae goles a favor/en contra; en ese caso se
 /// pueden reconstruir sumando los resultados de los partidos jugados.
 /// </summary>
 public static class CalculadoraClasificacion

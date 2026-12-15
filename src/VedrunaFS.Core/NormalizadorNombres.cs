@@ -4,10 +4,10 @@ using System.Text;
 namespace VedrunaFS.Core;
 
 /// <summary>
-/// Normalización de nombres de equipos y jugadores para poder emparejarlos
-/// entre páginas distintas de la federación, donde pueden aparecer con
-/// distinta capitalización, acentos o puntuación («C.D. Vedruna F.S.» frente
-/// a «CD VEDRUNA FS»).
+/// Normalización de nombres de equipos para poder emparejarlos entre las
+/// páginas de SoloFutSal, donde pueden aparecer con distinta
+/// capitalización, acentos o puntuación («C.D. Vedruna F.S.» frente a
+/// «CD VEDRUNA FS»).
 /// </summary>
 internal static class NormalizadorNombres
 {
@@ -49,7 +49,7 @@ internal static class NormalizadorNombres
     }
 
     /// <summary>
-    /// Indica si dos nombres se refieren al mismo equipo o jugador: iguales
+    /// Indica si dos nombres se refieren al mismo equipo: iguales
     /// tras normalizar, iguales ignorando los espacios, o uno contenido en
     /// el otro (p. ej. «Vedruna» dentro de «cd vedruna fs»).
     /// </summary>
