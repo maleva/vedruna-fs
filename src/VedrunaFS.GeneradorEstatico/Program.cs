@@ -109,6 +109,19 @@ if (ParsersSoloFutSal.CorregirJornadasNoFiables(datos.Partidos)
         $"jornada actual {datos.JornadaActual}.");
 }
 
+// Y el histórico guardado: las novedades escritas por la regeneración
+// errónea («Resultado jornada 8» para partidos de cualquier jornada)
+// contradicen los datos ya saneados y se descartan, para que la
+// portada no las siga enseñando. Las legítimas se conservan.
+var novedadesAntes = datos.Novedades.Count;
+datos.Novedades = DetectorNovedades.SanearHistorico(datos.Novedades, datos);
+if (datos.Novedades.Count < novedadesAntes)
+{
+    Console.WriteLine(
+        $"Aviso: {novedadesAntes - datos.Novedades.Count} novedades del histórico " +
+        "descartadas por contradecir las jornadas corregidas.");
+}
+
 var opcionesSitio = new OpcionesSitio(
     NombreEquipoObjetivo: opcionesSoloFutSal.NombreEquipoObjetivo,
     UrlFuente: opcionesSoloFutSal.UrlCompeticion(),
@@ -176,6 +189,22 @@ static async Task<DatosCompeticion> ExtraerYDetectarNovedadesAsync(
     {
         ParsersSoloFutSal.CorregirJornadasNoFiables(anteriores.Partidos);
         ParsersSoloFutSal.CorregirJornadasNoFiables(anteriores.CalendarioEquipo);
+
+        // El histórico guardado puede traer las novedades falsas de la
+        // regeneración errónea («Resultado jornada 8» de golpe): se
+        // contrastan con la extracción nueva —o con la copia saneada
+        // si la extracción vino vacía— y se descartan las que
+        // contradigan las jornadas corregidas, antes de fusionarlas.
+        var referencia = datos.Partidos.Count > 0 ? datos : anteriores;
+        var historicoAntes = anteriores.Novedades.Count;
+        anteriores.Novedades =
+            DetectorNovedades.SanearHistorico(anteriores.Novedades, referencia);
+        if (anteriores.Novedades.Count < historicoAntes)
+        {
+            Console.WriteLine(
+                $"Aviso: {historicoAntes - anteriores.Novedades.Count} novedades del " +
+                "histórico descartadas por contradecir las jornadas corregidas.");
+        }
     }
 
     var detectadas = DetectorNovedades.Comparar(
