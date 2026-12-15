@@ -101,7 +101,7 @@ public sealed class CoordinadorActualizacion
     /// devuelve en el <see cref="ResultadoActualizacion"/>.
     /// </summary>
     /// <param name="forzar">
-    /// <see langword="true"/> para ignorar cachés y extraer de ffrm.es sí o sí
+    /// <see langword="true"/> para ignorar cachés y extraer de SoloFutSal y ffrm.es sí o sí
     /// (actualización manual); <see langword="false"/> en la automática.
     /// </param>
     public async Task<ResultadoActualizacion> ActualizarAsync(
