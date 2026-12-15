@@ -28,6 +28,6 @@ jobs:
         run: dotnet build VedrunaFS.slnx --no-restore
 
       # Las pruebas usan fixtures HTML locales: no se hace ninguna
-      # extracción en vivo ni petición a ffrm.es en CI.
+      # extracción en vivo ni petición a salacanario.es en CI.
       - name: Ejecutar pruebas
         run: dotnet test VedrunaFS.slnx --no-build --verbosity normal
