@@ -1,0 +1,31 @@
+# .NET: resultados de compilación y archivos intermedios
+bin/
+obj/
+[Bb]in/
+[Oo]bj/
+TestResults/
+*.trx
+
+# Visual Studio y editores
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+.idea/
+.vscode/
+
+# Caché local de datos extraídos (no versionar: son datos de la FFRM
+# descargados en el equipo de Manuel, no código fuente)
+datos-cache/
+**/datos-cache/
+
+# Configuración local y secretos (clave de actualización manual, etc.)
+appsettings.Local.json
+**/appsettings.Local.json
+.env
+*.pfx
+
+# Sistema operativo
+.DS_Store
+Thumbs.db

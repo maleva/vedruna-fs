@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="src/VedrunaFS.Core/VedrunaFS.Core.csproj" />
+  <Project Path="src/VedrunaFS.Extractor/VedrunaFS.Extractor.csproj" />
+  <Project Path="src/VedrunaFS.Web/VedrunaFS.Web.csproj" />
+  <Project Path="tests/VedrunaFS.Tests/VedrunaFS.Tests.csproj" />
+</Solution>
