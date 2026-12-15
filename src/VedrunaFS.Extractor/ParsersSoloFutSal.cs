@@ -422,7 +422,10 @@ public static partial class ParsersSoloFutSal
 
         var m = Regex.Match(
             textoPagina,
-            @"(?<pos>\d{1,2})\s*[.º°]?\s*(?:clasificado|posición|puesto)[^0-9]{0,40}(?<pts>\d{1,3})\s*puntos",
+            // El ordinal puede venir compuesto («1.º»), con un solo signo
+            // («1º»/«1.») o sin signo («1 clasificado»): se admiten hasta
+            // dos signos ordinales entre el número y la palabra.
+            @"(?<pos>\d{1,2})\s*(?:[.º°]\s*){0,2}(?:clasificado|posición|puesto)[^0-9]{0,40}(?<pts>\d{1,3})\s*puntos",
             RegexOptions.IgnoreCase);
         if (m.Success)
         {
