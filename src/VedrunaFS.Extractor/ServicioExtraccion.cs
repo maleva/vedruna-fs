@@ -205,6 +205,26 @@ public class ServicioExtraccion
         datos.JornadaActual = DeterminarJornadaActual(
             datos.Partidos.Concat(datos.CalendarioEquipo));
 
+        // Contraste con la clasificación: ningún equipo puede llevar
+        // más partidos jugados que la última jornada con resultados.
+        // Si los PJ superan la jornada deducida, las etiquetas de
+        // jornada se perdieron o se contaminaron al parsear (la web
+        // salió con «jornada 8» y 13 PJ); la cabecera, al menos, dice
+        // la jornada que marca la tabla. La corrección de fondo está
+        // en ParsersSoloFutSal.CorregirJornadasNoFiables.
+        var partidosJugadosMaximo = datos.Clasificacion
+            .Select(fila => fila.Jugados)
+            .DefaultIfEmpty(0)
+            .Max();
+        if (partidosJugadosMaximo > datos.JornadaActual)
+        {
+            Registrar(
+                $"[Extracción] La clasificación marca {partidosJugadosMaximo} partidos " +
+                $"jugados y el calendario deducía la jornada {datos.JornadaActual}: " +
+                "se usa la de la clasificación.");
+            datos.JornadaActual = partidosJugadosMaximo;
+        }
+
         datos.ActualizadoEl = DateTimeOffset.UtcNow;
         Registrar(
             $"[Extracción] Terminada: {datos.Partidos.Count} partidos, " +

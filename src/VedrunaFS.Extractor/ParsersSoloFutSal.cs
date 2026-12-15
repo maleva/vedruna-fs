@@ -152,6 +152,17 @@ public static partial class ParsersSoloFutSal
             club.Calendario = partidos;
         }
 
+        // Ya filtrado al club, cada partido es una jornada distinta: si
+        // las etiquetas se repiten (p. ej. un «jornada-8» espurio de un
+        // ancestro común etiquetó todo igual), se reasignan por el orden
+        // publicado. Sin esto la portada enseñaba el primer partido de
+        // la temporada como último resultado, etiquetado «Jornada 8».
+        CorregirJornadasNoFiables(club.Calendario);
+        club.Calendario = club.Calendario
+            .OrderBy(partido => partido.Jornada)
+            .ThenBy(partido => partido.FechaHora ?? DateTime.MaxValue)
+            .ToList();
+
         return club;
     }
 
@@ -212,7 +223,9 @@ public static partial class ParsersSoloFutSal
             }
         }
 
-        InferirJornadasSiFaltan(resultado);
+        // Antes de ordenar: la asignación por posición necesita el
+        // orden tal como lo publica SoloFutSal.
+        CorregirJornadasNoFiables(resultado);
 
         return resultado
             .OrderBy(p => p.Jornada)
@@ -289,10 +302,15 @@ public static partial class ParsersSoloFutSal
 
         return new Partido
         {
+            // Precedencia columna > contexto (que ya incorpora la fila
+            // de sección o el atributo de la fila). Antes se usaba
+            // Math.Max, así que un valor espurio alto se quedaba pegado
+            // a todos los partidos siguientes. Una «jornada» de más de
+            // dos cifras es el id interno de SoloFutSal, no la jornada.
             Jornada = EnteroCelda(fila, columnas, "jornada") is { } jornadaColumna
-                && jornadaColumna >= 1
+                && jornadaColumna is >= 1 and <= 99
                     ? jornadaColumna
-                    : Math.Max(JornadaEnFila(fila), jornadaContexto),
+                    : jornadaContexto,
             Local = local,
             Visitante = visitante,
             GolesLocal = golesLocal,
@@ -347,12 +365,13 @@ public static partial class ParsersSoloFutSal
 
             var texto = Limpiar(contenedor.InnerText) ?? string.Empty;
             var (golesLocal, golesVisitante) = ParsearMarcadorEnTexto(texto);
-            var jornada = JornadaDeContexto(contenedor);
+            // Primero el texto de la propia tarjeta («Jornada 13» sin
+            // encabezado ni atributo); el contexto solo si no lo
+            // anuncia, para que la tarjeta anterior no la etiquete.
+            var jornada = MencionaVariasJornadas(texto) ? 0 : JornadaEnTexto(texto);
             if (jornada == 0)
             {
-                // La tarjeta del partido puede anunciar «Jornada 13» en
-                // su propio texto sin encabezado ni atributo.
-                jornada = JornadaEnTexto(texto);
+                jornada = JornadaDeContexto(contenedor);
             }
 
             yield return new Partido
@@ -371,10 +390,9 @@ public static partial class ParsersSoloFutSal
     /// <summary>
     /// Jornada que anuncia el contexto de un nodo: atributos suyos o de
     /// un ancestro (<c>data-jornada</c>, id/clase «jornada-13»…), el
-    /// <c>caption</c> de la tabla, un encabezado hermano anterior —sea
+    /// <c>caption</c> de la tabla o un encabezado hermano anterior —sea
     /// h1-h6 o un <c>div</c>/<c>span</c> de tarjeta, que es como lo
-    /// publica SoloFutSal— o el encabezado h1-h6 más cercano por encima.
-    /// <c>0</c> si no consta.
+    /// publica SoloFutSal—. <c>0</c> si no consta en su sección.
     /// </summary>
     /// <remarks>
     /// La primera publicación salió con todos los partidos en jornada 0
@@ -387,6 +405,16 @@ public static partial class ParsersSoloFutSal
     {
         for (var actual = nodo; actual is not null; actual = actual.ParentNode)
         {
+            // Un ancestro que contiene varias secciones (todas las
+            // tablas de la página, todas las tarjetas) no etiqueta esta
+            // tabla: su id/clase es de la página entera. Así se coló un
+            // «jornada-8» común que etiquetó los 240 partidos igual y
+            // la web salió con una única «Jornada 8».
+            if (actual != nodo && ContieneVariasSecciones(actual))
+            {
+                break;
+            }
+
             var jornada = JornadaEnAtributos(actual);
             if (jornada > 0)
             {
@@ -404,9 +432,15 @@ public static partial class ParsersSoloFutSal
 
         // Encabezado hermano anterior, subiendo unos niveles: la
         // estructura típica es «tarjeta > cabecera + tabla» o
-        // «sección > cabecera + div > tabla». No se mira más lejos para
-        // no recoger el selector de jornadas de la página (que lista
-        // todas) ni la sección anterior.
+        // «sección > cabecera + div > tabla». Si lo primero que hay
+        // antes es otra sección (con su tabla o sus partidos) o el
+        // selector de jornadas, se para: cualquier encabezado anterior
+        // a eso pertenece a otra jornada o a la página, y recogerlo
+        // etiquetaría todas las tablas con el mismo número. Sin
+        // encabezado propio, la jornada se deduce por posición en
+        // CorregirJornadasNoFiables. Por lo mismo ya no se recurre al
+        // h1-h6 ni al ancla precedentes en el documento: eran una
+        // fuente global que contaminaba todas las tablas por igual.
         var nivel = nodo;
         for (var profundidad = 0; profundidad < 5 && nivel is not null; profundidad++)
         {
@@ -419,6 +453,11 @@ public static partial class ParsersSoloFutSal
                     continue;
                 }
 
+                if (EsBarreraDeSeccion(hermano))
+                {
+                    return 0;
+                }
+
                 var jornada = JornadaEnEncabezado(hermano);
                 if (jornada > 0)
                 {
@@ -429,18 +468,39 @@ public static partial class ParsersSoloFutSal
             nivel = nivel.ParentNode;
         }
 
-        var encabezado = nodo.SelectSingleNode(
-            "preceding::*[self::h1 or self::h2 or self::h3 or self::h4 or self::h5 or self::h6][1]");
-        var desdeEncabezado = JornadaEnTexto(
-            $"{encabezado?.GetAttributeValue("id", string.Empty)} {encabezado?.InnerText}");
-        if (desdeEncabezado > 0)
-        {
-            return desdeEncabezado;
-        }
-
-        var ancla = nodo.SelectSingleNode("preceding::a[@id][1]");
-        return JornadaEnTexto(ancla?.GetAttributeValue("id", string.Empty));
+        return 0;
     }
+
+    /// <summary>
+    /// Indica si un ancestro abarca varias secciones de partidos: más
+    /// de una tabla, una tabla con muchas más filas que una jornada
+    /// (el calendario entero en una sola tabla) o muchas más tarjetas
+    /// de partido que las de una jornada. Su jornada, si la anuncia,
+    /// no es la de una tabla concreta. Una sección de una jornada
+    /// (una tabla de 8 partidos con sus 8 actas) no es barrera: su
+    /// atributo sí puede etiquetarla.
+    /// </summary>
+    private static bool ContieneVariasSecciones(HtmlNode nodo) =>
+        (nodo.SelectNodes(".//table")?.Count ?? 0) > 1
+        || (nodo.SelectNodes(".//tr")?.Count ?? 0) > 20
+        || (nodo.SelectNodes(
+                ".//a[contains(@href,'/actas/') or contains(@href,'/previa/')]")
+            ?.Count ?? 0) > 12;
+
+    /// <summary>
+    /// Indica si un hermano anterior es una barrera: otra sección de
+    /// partidos (tabla o tarjetas con acta/previa) o un selector que
+    /// menciona varias jornadas. El encabezado de esta tabla no puede
+    /// estar antes de una barrera.
+    /// </summary>
+    private static bool EsBarreraDeSeccion(HtmlNode nodo) =>
+        nodo.Name.Equals("table", StringComparison.OrdinalIgnoreCase)
+        || nodo.SelectSingleNode(".//table") is not null
+        // Una tarjeta de partido anterior (con su acta/previa) también
+        // es barrera: su «Jornada N» es suya, no de la siguiente.
+        || nodo.SelectSingleNode(
+            ".//a[contains(@href,'/actas/') or contains(@href,'/previa/')]") is not null
+        || MencionaVariasJornadas(nodo.InnerText);
 
     /// <summary>
     /// Jornada en los atributos de un nodo: <c>data-jornada</c> y
@@ -465,11 +525,14 @@ public static partial class ParsersSoloFutSal
             }
         }
 
-        return JornadaEnTexto(
+        var combinado =
             $"{nodo.GetAttributeValue("id", string.Empty)} " +
             $"{nodo.GetAttributeValue("class", string.Empty)} " +
             $"{nodo.GetAttributeValue("aria-label", string.Empty)} " +
-            $"{nodo.GetAttributeValue("title", string.Empty)}");
+            $"{nodo.GetAttributeValue("title", string.Empty)}";
+        // id y aria-label en desacuerdo («jornada-8» frente a «Jornada
+        // 13») no etiquetan nada: manda la deducción por posición.
+        return MencionaVariasJornadas(combinado) ? 0 : JornadaEnTexto(combinado);
     }
 
     /// <summary>
@@ -481,16 +544,19 @@ public static partial class ParsersSoloFutSal
     /// </summary>
     private static int JornadaEnEncabezado(HtmlNode nodo)
     {
+        // Un contenedor con tabla dentro es la sección anterior, no un
+        // encabezado, y un selector menciona todas las jornadas: en
+        // ambos casos no se leen ni sus atributos, que antes se
+        // heredaban como jornada de la tabla siguiente.
+        if (EsBarreraDeSeccion(nodo))
+        {
+            return 0;
+        }
+
         var enAtributos = JornadaEnAtributos(nodo);
         if (enAtributos > 0)
         {
             return enAtributos;
-        }
-
-        if (nodo.Name.Equals("table", StringComparison.OrdinalIgnoreCase)
-            || nodo.SelectSingleNode(".//table") is not null)
-        {
-            return 0;
         }
 
         var texto = Limpiar(nodo.InnerText);
@@ -553,7 +619,11 @@ public static partial class ParsersSoloFutSal
 
         foreach (var celda in fila)
         {
-            if (celda.Texto is { Length: <= 60 })
+            // Solo una celda que es la etiqueta tal cual («Jornada 13»,
+            // fila de sección o celda de jornada sin cabecera): un
+            // texto que menciona una jornada de pasada no debe fijar
+            // el contexto de esta fila y las siguientes.
+            if (celda.Texto is { Length: <= 60 } && EsEtiquetaJornada(celda.Texto))
             {
                 var jornada = JornadaEnTexto(celda.Texto);
                 if (jornada > 0)
@@ -594,68 +664,351 @@ public static partial class ParsersSoloFutSal
     }
 
     /// <summary>
-    /// Red de seguridad: si la página no etiqueta la jornada de ningún
-    /// partido (ni encabezados, ni atributos, ni columna), se deduce por
-    /// bloques en el orden publicado. En el calendario general cada
-    /// bloque son los partidos de una jornada (equipos/2); en el
-    /// calendario de un club hay un equipo en todos los partidos y cada
-    /// partido es su jornada. El sentido (ascendente o descendente) se
-    /// deduce de dónde caen los partidos jugados. Solo se aplica si
-    /// falta en todos y hay más de una jornada: una página de una sola
-    /// jornada sin etiquetar se deja en 0 antes que inventar la 1.
+    /// Indica si un texto menciona dos o más jornadas distintas (un
+    /// selector «Jornada 1 … Jornada 30», o atributos en desacuerdo):
+    /// no puede etiquetar una sección concreta.
     /// </summary>
-    private static void InferirJornadasSiFaltan(List<Partido> partidos)
+    private static bool MencionaVariasJornadas(string? texto)
     {
-        if (partidos.Count == 0 || partidos.Any(p => p.Jornada >= 1))
+        if (string.IsNullOrWhiteSpace(texto))
         {
-            return;
+            return false;
         }
 
+        var numeros = new HashSet<int>();
+        foreach (Match m in Regex.Matches(
+                     texto,
+                     @"jornada[\s_\-:.#]*(?:n[.º°ª]*\s*)?(\d{1,2})(?!\d)",
+                     RegexOptions.IgnoreCase))
+        {
+            numeros.Add(int.Parse(m.Groups[1].Value));
+        }
+
+        foreach (Match m in Regex.Matches(
+                     texto,
+                     @"(?<!\d)(\d{1,2})\s*[.º°ª]?\s*jornada\b",
+                     RegexOptions.IgnoreCase))
+        {
+            numeros.Add(int.Parse(m.Groups[1].Value));
+        }
+
+        return numeros.Count > 1;
+    }
+
+    /// <summary>
+    /// Indica si un texto es exactamente una etiqueta de jornada
+    /// («Jornada 13», «jornada-13», «13ª Jornada»), sin nada más.
+    /// </summary>
+    private static bool EsEtiquetaJornada(string texto) =>
+        Regex.IsMatch(
+            texto,
+            @"^\s*(?:jornada[\s_\-:.#]*(?:n[.º°ª]*\s*)?\d{1,2}" +
+            @"|\d{1,2}\s*[.º°ª]?\s*jornada)\s*[:.\-]?\s*$",
+            RegexOptions.IgnoreCase);
+
+    /// <summary>
+    /// Valida las jornadas de una lista de partidos en el orden
+    /// publicado y corrige las que no sean fiables, reasignándolas por
+    /// posición. Devuelve <c>true</c> si ha cambiado alguna.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Una etiqueta es fiable si las jornadas forman bloques plausibles
+    /// en el orden publicado: monótonas (ascendentes o descendentes),
+    /// sin más partidos por jornada de los que caben (equipos/2; uno en
+    /// el calendario de un club) y sin que un equipo juegue dos veces
+    /// en la misma jornada. Si solo faltan algunas, se rellenan por
+    /// bloques desde la etiqueta fiable más cercana (ancla), para no
+    /// reiniciar la cuenta en 1 a mitad de temporada.
+    /// </para>
+    /// <para>
+    /// Si no son fiables —el caso publicado: un «jornada-8» espurio de
+    /// un ancestro o selector común etiquetó los 240 partidos del
+    /// calendario y los 30 del club como «Jornada 8», y la red de
+    /// seguridad anterior solo actuaba si faltaban <i>todas</i>— se
+    /// descarta la etiqueta y se asigna por posición en el orden
+    /// publicado: en el calendario general, bloques de equipos/2
+    /// partidos por jornada; en el del club, un partido por jornada.
+    /// El tamaño de bloque (8 con 16 equipos) nunca es la jornada.
+    /// El sentido se deduce de las fechas y, si no constan, de dónde
+    /// caen los partidos jugados.
+    /// </para>
+    /// <para>
+    /// Es pública para que el generador de Pages pueda sanear también
+    /// una copia anterior guardada en <c>datos.json</c> con las
+    /// jornadas mal etiquetadas, sin esperar a una extracción buena.
+    /// La lista debe venir en el orden publicado (o cronológico).
+    /// </para>
+    /// </remarks>
+    /// <param name="partidos">Partidos en el orden publicado; se corrigen en el sitio.</param>
+    public static bool CorregirJornadasNoFiables(List<Partido> partidos)
+    {
+        if (partidos is null || partidos.Count == 0)
+        {
+            return false;
+        }
+
+        var porJornada = PartidosPorJornada(partidos);
+        var etiquetados = partidos.Count(partido => partido.Jornada >= 1);
+
+        if (etiquetados > 0 && EtiquetasPlausibles(partidos, porJornada))
+        {
+            if (etiquetados == partidos.Count)
+            {
+                return false;
+            }
+
+            // Faltan algunas: rellenar desde el ancla fiable. Si el
+            // ancla no encaja con los bloques, se cae a la asignación
+            // posicional completa de abajo.
+            if (porJornada > 0 && RellenarDesdeAncla(partidos, porJornada))
+            {
+                return true;
+            }
+
+            if (porJornada <= 0)
+            {
+                return RellenarPorVecinos(partidos);
+            }
+        }
+
+        if (porJornada <= 0 || partidos.Count <= porJornada)
+        {
+            // Sin tamaño de bloque deducible, o una sola jornada: no se
+            // inventa un número (una página de una jornada sin
+            // etiquetar se queda en 0 antes que fingir la 1).
+            return false;
+        }
+
+        var descendente = EsOrdenDescendente(partidos);
+        var bloques = (partidos.Count + porJornada - 1) / porJornada;
+        var cambiado = false;
+        for (var i = 0; i < partidos.Count; i++)
+        {
+            var bloque = i / porJornada;
+            var jornada = descendente ? bloques - bloque : bloque + 1;
+            if (partidos[i].Jornada != jornada)
+            {
+                partidos[i].Jornada = jornada;
+                cambiado = true;
+            }
+        }
+
+        return cambiado;
+    }
+
+    /// <summary>
+    /// Partidos por jornada deducidos de la propia lista: 1 si un
+    /// equipo juega en todos (calendario de un club); si no, el total
+    /// entre las apariciones del equipo que más juega cuando encaja
+    /// (240 partidos y 30 apariciones = 8 por jornada con 16 equipos),
+    /// o equipos/2. <c>0</c> si no se puede deducir.
+    /// </summary>
+    private static int PartidosPorJornada(List<Partido> partidos)
+    {
         var apariciones = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         foreach (var partido in partidos)
         {
             foreach (var equipo in new[] { partido.Local, partido.Visitante })
             {
                 var clave = Normalizar(equipo);
-                apariciones[clave] = apariciones.GetValueOrDefault(clave) + 1;
+                if (clave.Length > 0)
+                {
+                    apariciones[clave] = apariciones.GetValueOrDefault(clave) + 1;
+                }
             }
         }
 
-        int porJornada;
+        if (apariciones.Count == 0)
+        {
+            return 0;
+        }
+
         if (apariciones.Values.Any(n => n == partidos.Count))
         {
-            // Un equipo juega en todos: es el calendario de un club.
-            porJornada = 1;
-        }
-        else if (apariciones.Count >= 4 && apariciones.Count % 2 == 0)
-        {
-            porJornada = apariciones.Count / 2;
-        }
-        else
-        {
-            return;
+            return 1;
         }
 
-        if (partidos.Count <= porJornada)
+        var maximo = apariciones.Values.Max();
+        if (maximo > 1 && partidos.Count % maximo == 0)
         {
-            return;
+            var candidato = partidos.Count / maximo;
+            if (candidato >= 1 && candidato * 2 <= apariciones.Count + 1)
+            {
+                return candidato;
+            }
         }
 
-        var bloques = (partidos.Count + porJornada - 1) / porJornada;
-        var indicesJugados = partidos
-            .Select((p, i) => (p, i))
-            .Where(x => x.p.Jugado)
-            .Select(x => x.i)
+        return apariciones.Count >= 4 && apariciones.Count % 2 == 0
+            ? apariciones.Count / 2
+            : 0;
+    }
+
+    /// <summary>
+    /// Indica si las etiquetas de jornada presentes pueden ser las
+    /// reales: valores de 1-2 cifras, secuencia monótona en el orden
+    /// publicado, ningún bloque con más partidos de los que caben en
+    /// una jornada y ningún equipo repetido dentro de una jornada.
+    /// Una única etiqueta constante para más partidos de los que caben
+    /// (el «Jornada 8» publicado) no es plausible.
+    /// </summary>
+    private static bool EtiquetasPlausibles(List<Partido> partidos, int porJornada)
+    {
+        var etiquetas = partidos
+            .Where(partido => partido.Jornada >= 1)
+            .Select(partido => partido.Jornada)
             .ToList();
-        var descendente = indicesJugados.Count > 0
-            && indicesJugados.Average() > partidos.Count / 2.0
-            && partidos[0].Jugado == false;
+        if (etiquetas.Count == 0 || etiquetas.Any(jornada => jornada > 99))
+        {
+            return false;
+        }
+
+        var ascendente = etiquetas.Zip(etiquetas.Skip(1), (a, b) => b >= a).All(x => x);
+        var descendente = etiquetas.Zip(etiquetas.Skip(1), (a, b) => b <= a).All(x => x);
+        if (!ascendente && !descendente)
+        {
+            return false;
+        }
+
+        foreach (var grupo in partidos
+                     .Where(partido => partido.Jornada >= 1)
+                     .GroupBy(partido => partido.Jornada))
+        {
+            if (porJornada > 0 && grupo.Count() > porJornada)
+            {
+                return false;
+            }
+
+            var equipos = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var partido in grupo)
+            {
+                if (!equipos.Add(Normalizar(partido.Local))
+                    || !equipos.Add(Normalizar(partido.Visitante)))
+                {
+                    return false;
+                }
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Rellena las jornadas que faltan por bloques desde la primera
+    /// etiqueta fiable (ancla), comprobando que las demás etiquetas
+    /// encajan con esa cuenta. <c>false</c> si no encajan.
+    /// </summary>
+    private static bool RellenarDesdeAncla(List<Partido> partidos, int porJornada)
+    {
+        var indiceAncla = partidos.FindIndex(partido => partido.Jornada >= 1);
+        if (indiceAncla < 0)
+        {
+            return false;
+        }
+
+        var bloqueAncla = indiceAncla / porJornada;
+        var jornadaAncla = partidos[indiceAncla].Jornada;
+        var descendente = EsOrdenDescendente(partidos);
+
+        int JornadaEsperada(int indice)
+        {
+            var bloque = indice / porJornada;
+            return descendente
+                ? jornadaAncla - (bloque - bloqueAncla)
+                : jornadaAncla + (bloque - bloqueAncla);
+        }
 
         for (var i = 0; i < partidos.Count; i++)
         {
-            var bloque = i / porJornada;
-            partidos[i].Jornada = descendente ? bloques - bloque : bloque + 1;
+            var esperada = JornadaEsperada(i);
+            if (esperada < 1
+                || (partidos[i].Jornada >= 1 && partidos[i].Jornada != esperada))
+            {
+                return false;
+            }
         }
+
+        for (var i = 0; i < partidos.Count; i++)
+        {
+            partidos[i].Jornada = JornadaEsperada(i);
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Rellena las jornadas que faltan copiando la del vecino anterior
+    /// (y la primera conocida para los del principio), cuando no se
+    /// conoce el tamaño de bloque.
+    /// </summary>
+    private static bool RellenarPorVecinos(List<Partido> partidos)
+    {
+        var primera = partidos.FirstOrDefault(partido => partido.Jornada >= 1)?.Jornada ?? 0;
+        if (primera == 0)
+        {
+            return false;
+        }
+
+        var actual = primera;
+        var cambiado = false;
+        foreach (var partido in partidos)
+        {
+            if (partido.Jornada >= 1)
+            {
+                actual = partido.Jornada;
+            }
+            else
+            {
+                partido.Jornada = actual;
+                cambiado = true;
+            }
+        }
+
+        return cambiado;
+    }
+
+    /// <summary>
+    /// Indica si la lista viene publicada de la última jornada a la
+    /// primera: por las fechas si constan y, si no, porque los
+    /// partidos jugados caen al final y los pendientes al principio.
+    /// </summary>
+    private static bool EsOrdenDescendente(List<Partido> partidos)
+    {
+        var conFecha = partidos
+            .Where(partido => partido.FechaHora.HasValue)
+            .Select(partido => partido.FechaHora!.Value)
+            .ToList();
+        if (conFecha.Count >= 2)
+        {
+            var tramo = Math.Max(1, conFecha.Count / 4);
+            var principio = conFecha.Take(tramo).Average(fecha => fecha.Ticks);
+            var final = conFecha.TakeLast(tramo).Average(fecha => fecha.Ticks);
+            if (principio > final + TimeSpan.FromDays(1).Ticks)
+            {
+                return true;
+            }
+
+            if (final > principio + TimeSpan.FromDays(1).Ticks)
+            {
+                return false;
+            }
+        }
+
+        var indicesJugados = partidos
+            .Select((partido, indice) => (partido, indice))
+            .Where(x => x.partido.Jugado)
+            .Select(x => x.indice)
+            .ToList();
+        var indicesPendientes = partidos
+            .Select((partido, indice) => (partido, indice))
+            .Where(x => !x.partido.Jugado)
+            .Select(x => x.indice)
+            .ToList();
+        return indicesJugados.Count > 0
+            && indicesPendientes.Count > 0
+            && !partidos[0].Jugado
+            && partidos[^1].Jugado
+            && indicesJugados.Average() > indicesPendientes.Average();
     }
 
     /// <summary>
