@@ -43,6 +43,10 @@ jobs:
   generar:
     name: Generar el sitio estático
     runs-on: ubuntu-latest
+    # Techo duro: la extracción normal tarda menos de 1 minuto; si algo
+    # se atasca, el job muere a los 10 minutos con el log diagnóstico
+    # en vez de quedar «in progress» durante horas.
+    timeout-minutes: 10
     steps:
       - name: Descargar el código
         uses: actions/checkout@v4
@@ -70,6 +74,7 @@ jobs:
         run: dotnet test tests/VedrunaFS.GeneradorEstatico.Tests/VedrunaFS.GeneradorEstatico.Tests.csproj --verbosity normal
 
       - name: Generar el sitio desde SoloFutSal
+        timeout-minutes: 5
         run: >
           dotnet run --project src/VedrunaFS.GeneradorEstatico --
           --salida sitio --cache datos-cache
@@ -87,6 +92,7 @@ jobs:
     name: Desplegar en GitHub Pages
     needs: generar
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     environment:
       name: github-pages
       url: ${{ steps.despliegue.outputs.page_url }}
