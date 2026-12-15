@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Net;
 using System.Text;
 using VedrunaFS.Core;
 
@@ -621,7 +620,22 @@ public static class GeneradorSitio
         TimeZoneInfo.ConvertTime(instante, ZonaMadrid)
             .ToString("dd/MM/yyyy HH:mm", Cultura);
 
-    /// <summary>Escapa texto procedente de la fuente antes de insertarlo en el HTML.</summary>
+    /// <summary>
+    /// Escapa texto procedente de la fuente antes de insertarlo en el
+    /// HTML. Solo se sustituyen los caracteres con significado en HTML
+    /// (<c>&amp;</c>, <c>&lt;</c>, <c>&gt;</c> y las comillas, porque el
+    /// texto también va dentro de atributos); el resto se conserva tal
+    /// cual, en UTF-8, como declara la cabecera de cada página. No se usa
+    /// <c>WebUtility.HtmlEncode</c> porque convierte las vocales
+    /// acentuadas, la «ñ», el «º» de «1.º» o el «·» en entidades
+    /// numéricas (<c>&amp;#186;</c>), que el navegador pinta igual pero
+    /// dejan el HTML ilegible y rompen cualquier búsqueda de texto.
+    /// </summary>
     private static string Escapar(string? texto) =>
-        WebUtility.HtmlEncode(texto ?? string.Empty);
+        (texto ?? string.Empty)
+            .Replace("&", "&amp;")
+            .Replace("<", "&lt;")
+            .Replace(">", "&gt;")
+            .Replace("\"", "&quot;")
+            .Replace("'", "&#39;");
 }

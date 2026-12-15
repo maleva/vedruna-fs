@@ -113,13 +113,11 @@ return 0;
 // Extracción en vivo (único modo que toca la red)
 // ---------------------------------------------------------------------
 
-/// <summary>
-/// Extrae de SoloFutSal reutilizando el extractor existente, detecta las
-/// novedades frente a la copia anterior de la caché, conserva el
-/// histórico (máximo 100, como la web Razor) y guarda el resultado para
-/// la próxima regeneración. En GitHub Actions la carpeta de caché se
-/// conserva entre ejecuciones con actions/cache.
-/// </summary>
+// Extrae de SoloFutSal reutilizando el extractor existente, detecta las
+// novedades frente a la copia anterior de la caché, conserva el
+// histórico (máximo 100, como la web Razor) y guarda el resultado para
+// la próxima regeneración. En GitHub Actions la carpeta de caché se
+// conserva entre ejecuciones con actions/cache.
 static async Task<DatosCompeticion> ExtraerYDetectarNovedadesAsync(
     OpcionesSoloFutSal opciones, AlmacenDatos almacen, bool forzar)
 {
@@ -155,11 +153,9 @@ static async Task<DatosCompeticion> ExtraerYDetectarNovedadesAsync(
 // Modos sin red
 // ---------------------------------------------------------------------
 
-/// <summary>
-/// Construye los datos desde los HTML de ejemplo de las pruebas, usando
-/// los mismos parsers que la extracción en vivo. Sirve para ver el sitio
-/// en local sin pedir nada a SoloFutSal.
-/// </summary>
+// Construye los datos desde los HTML de ejemplo de las pruebas, usando
+// los mismos parsers que la extracción en vivo. Sirve para ver el sitio
+// en local sin pedir nada a SoloFutSal.
 static async Task<DatosCompeticion> DesdeFixturesAsync(
     string carpeta, OpcionesSoloFutSal opciones)
 {
@@ -206,7 +202,7 @@ static async Task<DatosCompeticion> DesdeFixturesAsync(
     return datos;
 }
 
-/// <summary>Lee un datos.json guardado por una extracción anterior.</summary>
+// Lee un datos.json guardado por una extracción anterior.
 static async Task<DatosCompeticion?> DesdeJsonAsync(string ruta)
 {
     await using var flujo = File.OpenRead(ruta);
@@ -218,10 +214,8 @@ static async Task<DatosCompeticion?> DesdeJsonAsync(string ruta)
 // Argumentos
 // ---------------------------------------------------------------------
 
-/// <summary>
-/// Interpreta los argumentos; ante uno desconocido o incompleto explica el
-/// uso por la salida de error y devuelve <c>null</c> (salida 2).
-/// </summary>
+// Interpreta los argumentos; ante uno desconocido o incompleto explica el
+// uso por la salida de error y devuelve «null» (salida 2).
 static Argumentos? AnalizarArgumentos(string[] args)
 {
     var salida = "sitio";
