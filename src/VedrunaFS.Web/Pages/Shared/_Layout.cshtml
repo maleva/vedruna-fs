@@ -1,0 +1,73 @@
+@using VedrunaFS.Web.Servicios
+@inject CoordinadorActualizacion Coordinador
+@{
+    // Para el pie: fecha de la última extracción, o «aún sin extraer».
+    var datos = await Coordinador.ObtenerDatosAsync();
+    var paginaActual = ViewContext.RouteData.Values["page"]?.ToString();
+
+    // Enlaces de navegación: página Razor y texto visible.
+    var enlaces = new (string Pagina, string Texto)[]
+    {
+        ("/Index", "Inicio"),
+        ("/Clasificacion", "Clasificación"),
+        ("/Resultados", "Resultados"),
+        ("/Goleadores", "Goleadores"),
+        ("/Sanciones", "Sanciones"),
+        ("/Plantilla", "Plantilla"),
+        ("/Calendario", "Calendario"),
+        ("/Novedades", "Novedades"),
+        ("/Actualizar", "Actualizar"),
+    };
+}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@ViewData["Title"] · Vedruna FS</title>
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body>
+    <header class="cabecera">
+        <div class="contenedor">
+            <a class="marca" asp-page="/Index">
+                <span class="marca-escudo" aria-hidden="true">V</span>
+                <span class="marca-texto">Vedruna <strong>FS</strong></span>
+            </a>
+            <nav class="navegacion" aria-label="Navegación principal">
+                @foreach (var (pagina, texto) in enlaces)
+                {
+                    <a asp-page="@pagina"
+                       class="@(paginaActual == pagina ? "activo" : null)"
+                       aria-current="@(paginaActual == pagina ? "page" : null)">@texto</a>
+                }
+            </nav>
+        </div>
+    </header>
+
+    <main class="contenedor contenido">
+        @RenderBody()
+    </main>
+
+    <footer class="pie">
+        <div class="contenedor">
+            @if (datos?.ActualizadoEl is { } actualizadoEl)
+            {
+                <p>
+                    Datos de <a href="https://www.ffrm.es" target="_blank" rel="noopener">ffrm.es</a>,
+                    actualizados el @Formato.FechaHora(actualizadoEl).
+                </p>
+            }
+            else
+            {
+                <p>
+                    Datos de <a href="https://www.ffrm.es" target="_blank" rel="noopener">ffrm.es</a>,
+                    aún sin extraer.
+                </p>
+            }
+        </div>
+    </footer>
+
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>
