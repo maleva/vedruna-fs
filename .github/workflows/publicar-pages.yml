@@ -1,0 +1,96 @@
+# Publica VedrunaFS en GitHub Pages como sitio estático.
+#
+# Cada 6 horas (y a mano desde la pestaña Actions) compila el generador,
+# extrae los datos de SoloFutSal con el cliente educado de siempre —pausa
+# de 5 s entre peticiones, User-Agent propio y caché HTML—, genera el
+# HTML y lo despliega en Pages con las acciones oficiales. Sin secretos:
+# el despliegue usa el token OIDC del propio workflow (permisos pages e
+# id-token de abajo).
+#
+# Requisito previo, una sola vez: Settings → Pages → Build and deployment
+# → Source: «GitHub Actions». Ver README-PUBLICACION.md.
+#
+# Ojo: los workflows programados solo corren en la rama por defecto y
+# GitHub los desactiva en repositorios públicos tras 60 días sin actividad
+# en el repositorio; un push cualquiera (o lanzarlo a mano) los reactiva.
+
+name: Publicar VedrunaFS en GitHub Pages
+
+on:
+  schedule:
+    # Cada 6 horas, en el minuto 17 para no coincidir con la avalancha de
+    # workflows en punto. Las horas son UTC.
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+    inputs:
+      forzar:
+        description: 'Ignorar la caché HTML y pedir las páginas de nuevo (pausa de 5 s igualmente)'
+        type: boolean
+        default: false
+
+# Permisos mínimos: leer el código y desplegar en Pages vía OIDC.
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Un despliegue cada vez; si se solapan, espera en vez de cancelarse.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  generar:
+    name: Generar el sitio estático
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v4
+
+      - name: Instalar .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      # La caché HTML y el datos.json de la extracción anterior se
+      # conservan entre ejecuciones: sirven para no pedir de más a
+      # SoloFutSal, para detectar novedades y como copia de seguridad si
+      # una extracción viene vacía. La clave lleva el id de ejecución
+      # porque las entradas de caché son inmutables; restore-keys recupera
+      # la más reciente.
+      - name: Recuperar la caché de datos
+        uses: actions/cache@v4
+        with:
+          path: datos-cache
+          key: vedrunafs-datos-${{ github.run_id }}
+          restore-keys: |
+            vedrunafs-datos-
+
+      - name: Probar el generador (fixtures locales, sin red)
+        run: dotnet test tests/VedrunaFS.GeneradorEstatico.Tests/VedrunaFS.GeneradorEstatico.Tests.csproj --verbosity normal
+
+      - name: Generar el sitio desde SoloFutSal
+        run: >
+          dotnet run --project src/VedrunaFS.GeneradorEstatico --
+          --salida sitio --cache datos-cache
+          ${{ inputs.forzar && '--forzar' || '' }}
+
+      - name: Configurar GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Subir el sitio generado
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: sitio
+
+  desplegar:
+    name: Desplegar en GitHub Pages
+    needs: generar
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.despliegue.outputs.page_url }}
+    steps:
+      - name: Desplegar en GitHub Pages
+        id: despliegue
+        uses: actions/deploy-pages@v4
