@@ -69,6 +69,15 @@ if (datos.Partidos.Count == 0 && datos.Clasificacion.Count == 0)
     if (anteriores is null ||
         (anteriores.Partidos.Count == 0 && anteriores.Clasificacion.Count == 0))
     {
+        // Los avisos llevan el motivo exacto de cada fallo (código HTTP,
+        // timeout, parser sin filas…): hay que imprimirlos también al
+        // abortar, que antes el log solo decía «sin datos» y no se sabía
+        // si SoloFutSal bloqueaba las IP de GitHub o había cambiado el HTML.
+        foreach (var aviso in datos.AvisosExtraccion)
+        {
+            Console.Error.WriteLine($"Aviso: {aviso}");
+        }
+
         Console.Error.WriteLine(
             "Sin datos de SoloFutSal y sin copia anterior: no se genera el sitio.");
         return 1;
@@ -125,10 +134,21 @@ static async Task<DatosCompeticion> ExtraerYDetectarNovedadesAsync(
 
     using var http = new HttpClient
     {
-        Timeout = TimeSpan.FromSeconds(60),
+        // Red de seguridad; el límite que manda es el timeout por intento
+        // del cliente (30 s), que además se registra en el log.
+        Timeout = TimeSpan.FromSeconds(45),
     };
-    var cliente = new ClienteSoloFutSal(http, opciones);
-    var servicio = new ServicioExtraccion(cliente, opciones);
+    var cliente = new ClienteSoloFutSal(http, opciones)
+    {
+        // Cada petición (URL, intento, código HTTP, bytes, error) al log
+        // de Actions: si SoloFutSal bloquea las IP de GitHub, se verá el
+        // 403/429 exacto en vez de una extracción vacía sin motivo.
+        Registro = mensaje => Console.WriteLine(mensaje),
+    };
+    var servicio = new ServicioExtraccion(cliente, opciones)
+    {
+        Registro = mensaje => Console.WriteLine(mensaje),
+    };
     var datos = await servicio.ExtraerAsync(forzar);
 
     var detectadas = DetectorNovedades.Comparar(
