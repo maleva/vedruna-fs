@@ -184,12 +184,17 @@ public class GeneradorSitioTests
     public void Generar_EscapaElTextoProcedenteDeLaFuente()
     {
         var datos = DatosCompletos();
-        datos.Clasificacion[1].Equipo = "<script>alert(1)</script>";
+        datos.Clasificacion[1].Equipo = "<script>alert(1)</script> Roldán";
 
         var pagina = GeneradorSitio.Generar(datos, Opciones)["clasificacion.html"];
 
         Assert.DoesNotContain("<script>", pagina);
         Assert.Contains("&lt;script&gt;", pagina);
+        // El español se conserva en UTF-8 tal cual, sin entidades
+        // numéricas: «Roldán» y no «Rold&#225;n» (igual que el «1.º» y
+        // el «11G · 1E · 1P» de la portada).
+        Assert.Contains("Roldán", pagina);
+        Assert.DoesNotContain("&#225;", pagina);
     }
 
     [Fact]
