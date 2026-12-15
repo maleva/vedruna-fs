@@ -236,4 +236,44 @@ public class GeneradorSitioTests
         Assert.Contains("jornada-13", archivos["resultados.html"]);
         Assert.NotEmpty(datos.CalendarioEquipo);
     }
+
+    [Fact]
+    public void Portada_UltimoYProximoPorJornadaAunqueLaListaVengaDesordenada()
+    {
+        // Regresión de la primera publicación: con las jornadas a 0 la
+        // portada enseñaba el primer partido de la lista (jornada 1,
+        // 12-3) como «último resultado» y «Jornada 0 / Por confirmar».
+        var datos = DatosCompletos();
+        datos.CalendarioEquipo = new List<Partido>
+        {
+            new()
+            {
+                Jornada = 1, Local = "C.D. Vedruna F.S.",
+                Visitante = "Nawter Blanca F.S. B",
+                GolesLocal = 12, GolesVisitante = 3,
+                FechaHora = new DateTime(2026, 9, 18, 21, 30, 0),
+            },
+            new()
+            {
+                Jornada = 14, Local = "C.D. Vedruna F.S.",
+                Visitante = "F21 U.D. Roldán",
+                FechaHora = new DateTime(2026, 12, 17, 21, 20, 0),
+            },
+            new()
+            {
+                Jornada = 13, Local = "E.D. Abanilla",
+                Visitante = "C.D. Vedruna F.S.",
+                GolesLocal = 7, GolesVisitante = 6,
+                FechaHora = new DateTime(2026, 12, 11, 21, 30, 0),
+            },
+        };
+
+        var portada = GeneradorSitio.Generar(datos, Opciones)["index.html"];
+
+        Assert.Contains("Jornada 13", portada);
+        Assert.Contains("7 - 6", portada);
+        Assert.Contains("Jornada 14", portada);
+        Assert.DoesNotContain("Jornada 0", portada);
+        Assert.DoesNotContain("12 - 3", portada);
+    }
 }
