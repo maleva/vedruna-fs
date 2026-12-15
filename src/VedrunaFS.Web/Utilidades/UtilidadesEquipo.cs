@@ -12,8 +12,8 @@ public static class UtilidadesEquipo
 {
     /// <summary>
     /// Indica si un nombre de equipo corresponde al Vedruna: basta con que
-    /// contenga «Vedruna» sin importar mayúsculas ni acentos, porque el
-    /// nombre oficial en ffrm.es puede venir con prefijos/sufijos
+    /// contenga «Vedruna» sin importar mayúsculas ni acentos, porque en
+    /// SoloFutSal puede venir con prefijos/sufijos
     /// (p. ej. «C.D. Vedruna» o «VEDRUNA FS»).
     /// </summary>
     public static bool EsEquipoObjetivo(string? nombreEquipo) =>
