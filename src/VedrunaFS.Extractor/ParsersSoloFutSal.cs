@@ -284,15 +284,14 @@ public static partial class ParsersSoloFutSal
         golesLocal ??= EnteroCelda(fila, columnas, "golesLocal");
         golesVisitante ??= EnteroCelda(fila, columnas, "golesVisitante");
 
+        var hora = HoraEnFila(fila, columnas);
         var fecha = FechaEnAtributos(fila)
-            ?? ParsearFecha(
-                TextoCelda(fila, columnas, "fecha"),
-                TextoCelda(fila, columnas, "hora"));
+            ?? ParsearFecha(TextoCelda(fila, columnas, "fecha"), hora);
         if (fecha is null)
         {
             foreach (var celda in fila)
             {
-                fecha = ParsearFecha(celda.Texto, TextoCelda(fila, columnas, "hora"));
+                fecha = ParsearFecha(celda.Texto, hora);
                 if (fecha is not null)
                 {
                     break;
@@ -316,7 +315,11 @@ public static partial class ParsersSoloFutSal
             GolesLocal = golesLocal,
             GolesVisitante = golesVisitante,
             FechaHora = fecha,
-            Pabellon = TextoCelda(fila, columnas, "pabellon"),
+            // Sin columna de pabellón, un elemento marcado como tal
+            // (class/id «pabellon», «campo», «sede»…) en la fila. No se
+            // adivina desde una celda cualquiera: en la web publicada
+            // salía «—» y es preferible eso a un pabellón inventado.
+            Pabellon = TextoCelda(fila, columnas, "pabellon") ?? PabellonEnFila(fila),
             UrlFuente = urlFuente,
         };
     }
@@ -381,7 +384,11 @@ public static partial class ParsersSoloFutSal
                 Visitante = visitante,
                 GolesLocal = golesLocal,
                 GolesVisitante = golesVisitante,
-                FechaHora = ParsearFecha(texto, null),
+                // <time datetime> o data-fecha de la tarjeta, y si no,
+                // la fecha/hora escritas en su texto.
+                FechaHora = FechaEnContenedor(contenedor)
+                    ?? ParsearFecha(texto, HoraEnNodo(contenedor)),
+                Pabellon = PabellonEnNodo(contenedor),
                 UrlFuente = urlFuente,
             };
         }
@@ -1051,6 +1058,144 @@ public static partial class ParsersSoloFutSal
         return null;
     }
 
+    /// <summary>
+    /// Fecha en atributos de un contenedor de partido sin tabla:
+    /// <c>&lt;time datetime="…"&gt;</c> o <c>data-fecha</c>/<c>data-date</c>
+    /// en el contenedor o un descendiente. <c>null</c> si no consta.
+    /// </summary>
+    private static DateTime? FechaEnContenedor(HtmlNode contenedor)
+    {
+        var nodos = new List<HtmlNode> { contenedor };
+        var descendientes = contenedor.SelectNodes(
+            ".//time[@datetime]|.//*[@data-fecha]|.//*[@data-date]");
+        if (descendientes is not null)
+        {
+            nodos.AddRange(descendientes);
+        }
+
+        foreach (var nodo in nodos)
+        {
+            foreach (var atributo in new[] { "datetime", "data-fecha", "data-date" })
+            {
+                var valor = nodo.GetAttributeValue(atributo, string.Empty);
+                if (DateTime.TryParse(
+                        valor, CultureInfo.InvariantCulture,
+                        DateTimeStyles.AllowWhiteSpaces, out var fecha))
+                {
+                    return fecha;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Hora de la fila: su columna si la hay, o un elemento marcado
+    /// como hora (class/id con «hora») cuyo texto sea una hora. Solo
+    /// marcado explícito; una hora suelta en otra celda ya la recoge
+    /// el escaneo de fechas de la fila.
+    /// </summary>
+    private static string? HoraEnFila(List<Celda> fila, Dictionary<string, int> columnas)
+    {
+        var deColumna = TextoCelda(fila, columnas, "hora");
+        if (deColumna is not null)
+        {
+            return deColumna;
+        }
+
+        foreach (var celda in fila)
+        {
+            var hora = HoraEnNodo(celda.Nodo);
+            if (hora is not null)
+            {
+                return hora;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>Hora en un elemento marcado como tal dentro de un nodo, o <c>null</c>.</summary>
+    private static string? HoraEnNodo(HtmlNode nodo) =>
+        TextoEnElementoMarcado(nodo, new[] { "hora" },
+            texto => Regex.IsMatch(texto, @"^\d{1,2}:\d{2}\s*h?$"));
+
+    /// <summary>Pabellón marcado en alguna celda de la fila, o <c>null</c>.</summary>
+    private static string? PabellonEnFila(List<Celda> fila)
+    {
+        foreach (var celda in fila)
+        {
+            var pabellon = PabellonEnNodo(celda.Nodo);
+            if (pabellon is not null)
+            {
+                return pabellon;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Pabellón en un elemento marcado como tal (class/id con
+    /// «pabellon», «campo», «instalacion», «polideportivo», «sede»,
+    /// «lugar», «pista» o «venue») dentro de un nodo. Sin marcado
+    /// explícito no se adivina: el formato real de SoloFutSal no consta
+    /// y un pabellón equivocado es peor que «—».
+    /// </summary>
+    private static string? PabellonEnNodo(HtmlNode nodo) =>
+        TextoEnElementoMarcado(
+            nodo,
+            new[]
+            {
+                "pabellon", "campo", "instalacion", "polideportivo",
+                "sede", "lugar", "pista", "venue",
+            },
+            texto => texto.Length is >= 2 and <= 120
+                     && !Regex.IsMatch(texto, @"\d{1,2}\s*[-–—]\s*\d{1,2}"));
+
+    /// <summary>
+    /// Texto del primer elemento (el propio nodo o un descendiente)
+    /// cuyo id o clase contenga alguna de las marcas dadas, ya
+    /// normalizadas, y cuyo texto cumpla el filtro.
+    /// </summary>
+    private static string? TextoEnElementoMarcado(
+        HtmlNode nodo, string[] marcas, Func<string, bool> filtro)
+    {
+        var candidatos = new List<HtmlNode> { nodo };
+        var descendientes = nodo.SelectNodes(".//*");
+        if (descendientes is not null)
+        {
+            candidatos.AddRange(descendientes);
+        }
+
+        foreach (var candidato in candidatos)
+        {
+            // Marcas como token completo de id/clase («pabellon»,
+            // «nombre-pabellon», «hora-partido»): un «campo-local» de
+            // la celda del equipo no debe colarse como pabellón.
+            var tokens = Regex.Split(
+                    $"{candidato.GetAttributeValue("id", string.Empty)} " +
+                    $"{candidato.GetAttributeValue("class", string.Empty)}",
+                    @"[^A-Za-zÀ-ÿ0-9]+")
+                .Select(Normalizar)
+                .Where(token => token.Length > 0)
+                .ToHashSet();
+            if (!marcas.Any(tokens.Contains))
+            {
+                continue;
+            }
+
+            var texto = Limpiar(candidato.InnerText);
+            if (texto is not null && filtro(texto))
+            {
+                return texto;
+            }
+        }
+
+        return null;
+    }
+
     // ------------------------------------------------------------------
     // Ficha del club
     // ------------------------------------------------------------------
@@ -1407,9 +1552,37 @@ public static partial class ParsersSoloFutSal
         return nombre.Length == 0 ? null : nombre;
     }
 
-    /// <summary>Indica si un texto es en realidad una cabecera repetida dentro de los datos.</summary>
-    private static bool EsCabeceraRepetida(string texto) =>
-        ClasificarCabecera(texto) is not null && texto.Length <= 20;
+    /// <summary>
+    /// Indica si un texto es en realidad una cabecera repetida dentro
+    /// de los datos: un sinónimo de cabecera exacto («Local», «Equipo
+    /// local»…) o una frase hecha solo de palabras de cabecera
+    /// («Equipo local casa»). No basta con que contenga una palabra de
+    /// cabecera: «Equipo 01 F.S.» y «Equipo Juvenil F.S.» son equipos,
+    /// y descartarlos dejó el calendario de 16 equipos sin partidos
+    /// en las pruebas.
+    /// </summary>
+    private static bool EsCabeceraRepetida(string texto)
+    {
+        var normalizado = Normalizar(texto);
+        if (normalizado.Length == 0 || normalizado.Any(char.IsDigit))
+        {
+            return false;
+        }
+
+        if (SinonimosCabecera.Any(campo => campo.Sinonimos.Contains(normalizado)))
+        {
+            return true;
+        }
+
+        var vocabulario = SinonimosCabecera
+            .SelectMany(campo => campo.Sinonimos)
+            .SelectMany(sinonimo => sinonimo.Split(' '))
+            .ToHashSet();
+        var palabras = normalizado.Split(' ');
+        return palabras.Length <= 4
+               && palabras.All(vocabulario.Contains)
+               && ClasificarCabecera(texto) is not null;
+    }
 
     /// <summary>
     /// Racha de una celda sin duplicarla: si el texto ya trae las letras
@@ -1638,15 +1811,26 @@ public static partial class ParsersSoloFutSal
         }
 
         int dia, mes, ano;
-        var numerica = Regex.Match(
-            textoFecha, @"(?<dia>\d{1,2})[/\-.](?<mes>\d{1,2})[/\-.](?<ano>\d{4}|\d{2})(?!\d)");
+        // ISO primero y con límites de dígito en ambas: sin ellos,
+        // «2026-12-20» se leía como fecha numérica «26-12-20»
+        // (26/12/2020) y ese partido se ordenaba años antes que el
+        // resto de su jornada.
         var iso = Regex.Match(
-            textoFecha, @"(?<ano>\d{4})-(?<mes>\d{1,2})-(?<dia>\d{1,2})");
+            textoFecha, @"(?<!\d)(?<ano>\d{4})-(?<mes>\d{1,2})-(?<dia>\d{1,2})(?!\d)");
+        var numerica = Regex.Match(
+            textoFecha,
+            @"(?<!\d)(?<dia>\d{1,2})[/\-.](?<mes>\d{1,2})[/\-.](?<ano>\d{4}|\d{2})(?!\d)");
         var escrita = Regex.Match(
             Normalizar(textoFecha),
             @"(?<dia>\d{1,2})\s+(?:de\s+)?(?<mes>[a-z]+)\s+(?:de\s+)?(?<ano>\d{4})");
 
-        if (numerica.Success)
+        if (iso.Success)
+        {
+            dia = int.Parse(iso.Groups["dia"].Value);
+            mes = int.Parse(iso.Groups["mes"].Value);
+            ano = int.Parse(iso.Groups["ano"].Value);
+        }
+        else if (numerica.Success)
         {
             dia = int.Parse(numerica.Groups["dia"].Value);
             mes = int.Parse(numerica.Groups["mes"].Value);
@@ -1656,12 +1840,6 @@ public static partial class ParsersSoloFutSal
                 // «11/12/26» es 2026, no el año 26.
                 ano += 2000;
             }
-        }
-        else if (iso.Success)
-        {
-            dia = int.Parse(iso.Groups["dia"].Value);
-            mes = int.Parse(iso.Groups["mes"].Value);
-            ano = int.Parse(iso.Groups["ano"].Value);
         }
         else if (escrita.Success && Meses.TryGetValue(escrita.Groups["mes"].Value, out mes))
         {
