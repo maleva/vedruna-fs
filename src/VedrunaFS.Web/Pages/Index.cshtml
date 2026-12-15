@@ -7,8 +7,8 @@
 <section class="portada">
     <h1>Vedruna FS</h1>
     <p class="portada-subtitulo">
-        Clasificación y resultados de SoloFutSal, y goleadores, sanciones
-        y actas de la federación, todo centrado en el Vedruna.
+        Clasificación, resultados y calendario del Vedruna, con datos de
+        SoloFutSal.
     </p>
 </section>
 
@@ -59,10 +59,6 @@ else
                         <text> · @ultimo.Pabellon</text>
                     }
                 </p>
-                @if (!string.IsNullOrWhiteSpace(ultimo.UrlActa))
-                {
-                    <p><a href="@ultimo.UrlActa" target="_blank" rel="noopener">Ver acta en ffrm.es</a></p>
-                }
             }
             else
             {
@@ -94,61 +90,14 @@ else
         </section>
     </div>
 
-    <div class="columnas">
-        <section class="tarjeta">
-            <h2>Goleadores del equipo</h2>
-            @if (Model.GoleadoresEquipo.Count == 0)
-            {
-                <p class="detalle">Ningún jugador del Vedruna aparece en la tabla de goleadores.</p>
-            }
-            else
-            {
-                <div class="tabla-envoltura">
-                    <table>
-                        <thead>
-                            <tr><th>Jugador</th><th class="numero">Goles</th></tr>
-                        </thead>
-                        <tbody>
-                            @foreach (var goleador in Model.GoleadoresEquipo)
-                            {
-                                <tr>
-                                    <td>@goleador.Nombre</td>
-                                    <td class="numero">@goleador.Goles</td>
-                                </tr>
-                            }
-                        </tbody>
-                    </table>
-                </div>
-            }
-            <partial name="_FuenteFfrm" />
-            <p class="detalle"><a asp-page="/Goleadores">Ver todos los goleadores</a></p>
-        </section>
-
-        <section class="tarjeta">
-            <h2>Sanciones del equipo</h2>
-            @if (Model.SancionesEquipo.Count == 0)
-            {
-                <p class="detalle">Sin sanciones registradas para el Vedruna.</p>
-            }
-            else
-            {
-                <ul class="lista-simple">
-                    @foreach (var sancion in Model.SancionesEquipo)
-                    {
-                        <li>
-                            <strong>@sancion.Jugador</strong> — @sancion.Descripcion
-                            @if (!string.IsNullOrWhiteSpace(sancion.FechaComite))
-                            {
-                                <span class="detalle">(@sancion.FechaComite)</span>
-                            }
-                        </li>
-                    }
-                </ul>
-            }
-            <partial name="_FuenteFfrm" />
-            <p class="detalle"><a asp-page="/Sanciones">Ver todas las sanciones</a></p>
-        </section>
-    </div>
+    <section class="tarjeta">
+        <h2>Goleadores y sanciones</h2>
+        <p class="detalle">
+            No están en SoloFutSal, la fuente de esta web, así que aquí no
+            se muestran. En <a asp-page="/Sobre">Sobre esta web</a> se
+            explica y se enlaza a la web oficial de la federación.
+        </p>
+    </section>
 
     @if (Model.NovedadesRecientes.Count > 0)
     {

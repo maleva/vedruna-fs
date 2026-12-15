@@ -31,7 +31,6 @@ else
                         <th class="numero">P</th>
                         <th class="numero">GF</th>
                         <th class="numero">GC</th>
-                        <th class="numero">Sanción</th>
                         <th>Racha</th>
                     </tr>
                 </thead>
@@ -48,7 +47,6 @@ else
                             <td class="numero">@fila.Perdidos</td>
                             <td class="numero">@Formato.OGuion(fila.GolesFavor)</td>
                             <td class="numero">@Formato.OGuion(fila.GolesContra)</td>
-                            <td class="numero">@(fila.PuntosSancion != 0 ? fila.PuntosSancion.ToString() : "—")</td>
                             <td>@Formato.OGuion(fila.Racha)</td>
                         </tr>
                     }

@@ -1,0 +1,48 @@
+@page
+@model SobreModel
+@{
+    ViewData["Title"] = "Sobre esta web";
+}
+
+<h1>Sobre esta web</h1>
+
+<section class="tarjeta">
+    <h2>Qué es</h2>
+    <p>
+        Una web de seguimiento de la Preferente Autonómica de fútbol sala
+        de Murcia, centrada en el C.D. Vedruna F.S.: clasificación,
+        resultados por jornada, calendario del equipo y novedades desde
+        la última actualización.
+    </p>
+</section>
+
+<section class="tarjeta">
+    <h2>De dónde salen los datos</h2>
+    <p>
+        Todos los datos de esta web son de
+        <a href="https://salacanario.es/murcia-primera-preferente-autonomica" target="_blank" rel="noopener">SoloFutSal (salacanario.es)</a>,
+        que permite a clubes y jugadores usar su contenido en su página
+        web citando siempre la fuente; por eso la cita aparece en cada
+        sección y en el pie de página.
+    </p>
+    <p>
+        La web se actualiza sola cada pocas horas, con peticiones
+        espaciadas y caché local, respetando el ritmo que SoloFutSal pide
+        en su <code>robots.txt</code>. SoloFutSal no es la fuente oficial
+        de la competición, así que un dato puede tardar un poco en
+        reflejarse o diferir del oficial.
+    </p>
+</section>
+
+<section class="tarjeta">
+    <h2>Lo que no encontrarás aquí</h2>
+    <p>
+        Goleadores, sanciones, plantilla y actas de partido no están en
+        SoloFutSal, así que esta web no los muestra. Para esos datos, la
+        referencia es la web oficial de la Federación de Fútbol de la
+        Región de Murcia:
+        <a href="https://www.ffrm.es" target="_blank" rel="noopener">ffrm.es</a>
+        (enlace informativo; de ahí no se extrae ningún dato para esta
+        web).
+    </p>
+</section>

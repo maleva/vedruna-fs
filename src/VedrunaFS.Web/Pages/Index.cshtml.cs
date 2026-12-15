@@ -5,8 +5,9 @@ using VedrunaFS.Web.Utilidades;
 namespace VedrunaFS.Web.Pages;
 
 /// <summary>
-/// Portada del Vedruna: posición, puntos y racha en la clasificación, último
-/// resultado, próximo partido, goleadores y sanciones del equipo.
+/// Portada del Vedruna: posición, puntos y racha en la clasificación,
+/// último resultado, próximo partido y novedades recientes. Todo con
+/// datos de SoloFutSal, la única fuente de la web.
 /// </summary>
 public sealed class IndexModel : PaginaBase
 {
@@ -22,12 +23,6 @@ public sealed class IndexModel : PaginaBase
 
     /// <summary>Próximo partido del Vedruna aún sin jugar.</summary>
     public Partido? ProximoPartido { get; private set; }
-
-    /// <summary>Goleadores del Vedruna, de más a menos goles.</summary>
-    public List<Goleador> GoleadoresEquipo { get; private set; } = new();
-
-    /// <summary>Sanciones de jugadores del Vedruna.</summary>
-    public List<Sancion> SancionesEquipo { get; private set; } = new();
 
     /// <summary>Novedades más recientes (máximo 5) para la portada.</summary>
     public List<Novedad> NovedadesRecientes { get; private set; } = new();
@@ -60,15 +55,6 @@ public sealed class IndexModel : PaginaBase
             .OrderBy(partido => partido.FechaHora ?? DateTime.MaxValue)
             .ThenBy(partido => partido.Jornada)
             .FirstOrDefault();
-
-        GoleadoresEquipo = Segura(Datos.Goleadores)
-            .Where(goleador => UtilidadesEquipo.EsEquipoObjetivo(goleador.Equipo))
-            .OrderByDescending(goleador => goleador.Goles)
-            .ToList();
-
-        SancionesEquipo = Segura(Datos.Sanciones)
-            .Where(sancion => UtilidadesEquipo.EsEquipoObjetivo(sancion.Equipo))
-            .ToList();
 
         NovedadesRecientes = Segura(Datos.Novedades)
             .OrderByDescending(novedad => novedad.DetectadaEl)
