@@ -33,8 +33,12 @@ public class ParsersSoloFutSalTests
         Assert.Equal(1, vedruna.Perdidos);
         Assert.Equal<int?>(106, vedruna.GolesFavor);
         Assert.Equal<int?>(38, vedruna.GolesContra);
-        // La racha V/E/D de SoloFutSal se normaliza a G/E/P.
-        Assert.Equal("GGGED", vedruna.Racha);
+        // La racha V/E/D de SoloFutSal se normaliza a G/E/P, el formato
+        // que ya usan el modelo y las vistas (V→G, E→E, D→P).
+        Assert.Equal("GGGEP", vedruna.Racha);
+        Assert.Equal("GEGPG", clasificacion[1].Racha);
+        // Si la fuente ya trae G/E/P, esas letras se conservan.
+        Assert.Equal("PEGPE", clasificacion[2].Racha);
     }
 
     [Fact]
