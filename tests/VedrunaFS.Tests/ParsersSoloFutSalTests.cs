@@ -1,3 +1,4 @@
+using VedrunaFS.Core;
 using VedrunaFS.Extractor;
 using Xunit;
 using static VedrunaFS.Tests.Ayudantes;
@@ -114,5 +115,117 @@ public class ParsersSoloFutSalTests
         Assert.True(opciones.SegundosEntrePeticiones >= 5);
         Assert.DoesNotContain("GPTBot", opciones.UserAgent);
         Assert.DoesNotContain("ClaudeBot", opciones.UserAgent);
+    }
+
+    [Fact]
+    public void ParsearCalendario_EncabezadoDeTarjetaYFilasDeSeccionConservanLaJornada()
+    {
+        // Como publica SoloFutSal en vivo: el encabezado de jornada no
+        // es un h1-h6 (es la cabecera de una tarjeta), otra tabla la
+        // anuncia en el caption como «14ª Jornada» y una tercera agrupa
+        // con filas de sección dentro de una tabla única. Antes todo
+        // salía con jornada 0 y la jornada actual caía a 1.
+        const string html = """
+            <html><body>
+            <div class="tarjeta">
+              <div class="card-header">Jornada 13</div>
+              <table>
+                <tr><th>Fecha</th><th>Local</th><th>Resultado</th><th>Visitante</th></tr>
+                <tr><td>11/12/26</td><td>E.D. Abanilla</td><td>7 - 6</td>
+                    <td>C.D. Vedruna F.S.</td></tr>
+              </table>
+            </div>
+            <table>
+              <caption>14ª Jornada</caption>
+              <tr><th>Fecha</th><th>Local</th><th>Resultado</th><th>Visitante</th></tr>
+              <tr><td><time datetime="2026-12-17T21:20">17/12</time></td>
+                  <td>C.D. Vedruna F.S.</td><td>-</td><td>F21 U.D. Roldán</td></tr>
+            </table>
+            <table>
+              <tr><th>Local</th><th>Resultado</th><th>Visitante</th></tr>
+              <tr><td colspan="3">Jornada 15</td></tr>
+              <tr><td>C.D. Rival F.S.</td><td>-</td><td>C.D. Vedruna F.S.</td></tr>
+              <tr data-jornada="16"><td>C.D. Vedruna F.S.</td><td>-</td>
+                  <td>C.D. Ejemplo F.S.</td></tr>
+            </table>
+            </body></html>
+            """;
+
+        var partidos = ParsersSoloFutSal.ParsearCalendario(html, UrlCalendario);
+
+        Assert.Equal(4, partidos.Count);
+        Assert.Equal(new[] { 13, 14, 15, 16 },
+            partidos.Select(p => p.Jornada).ToArray());
+        // Año de 2 cifras y <time datetime> también se leen: sin fecha
+        // la portada decía «Por confirmar» en último y próximo partido.
+        Assert.Equal<DateTime?>(new DateTime(2026, 12, 11), partidos[0].FechaHora);
+        Assert.Equal<DateTime?>(
+            new DateTime(2026, 12, 17, 21, 20, 0), partidos[1].FechaHora);
+        Assert.Equal(13, ServicioExtraccion.DeterminarJornadaActual(partidos));
+    }
+
+    [Fact]
+    public void ParsearCalendario_SinEtiquetasDeJornadaLasInfierePorBloques()
+    {
+        // Red de seguridad: si la página no etiqueta ninguna jornada,
+        // se deducen por bloques en el orden publicado (4 equipos =
+        // 2 partidos por jornada).
+        const string html = """
+            <html><body><table>
+              <tr><th>Local</th><th>Resultado</th><th>Visitante</th></tr>
+              <tr><td>A F.S.</td><td>1 - 0</td><td>B F.S.</td></tr>
+              <tr><td>C F.S.</td><td>2 - 2</td><td>D F.S.</td></tr>
+              <tr><td>B F.S.</td><td>0 - 3</td><td>C F.S.</td></tr>
+              <tr><td>D F.S.</td><td>1 - 1</td><td>A F.S.</td></tr>
+              <tr><td>A F.S.</td><td>-</td><td>C F.S.</td></tr>
+              <tr><td>B F.S.</td><td>-</td><td>D F.S.</td></tr>
+            </table></body></html>
+            """;
+
+        var partidos = ParsersSoloFutSal.ParsearCalendario(html, UrlCalendario);
+
+        Assert.Equal(new[] { 1, 1, 2, 2, 3, 3 },
+            partidos.Select(p => p.Jornada).ToArray());
+        Assert.Equal(2, ServicioExtraccion.DeterminarJornadaActual(partidos));
+    }
+
+    [Fact]
+    public void ParsearClub_SinEtiquetasCadaPartidoEsSuJornada()
+    {
+        // En el calendario de un club hay un equipo en todos los
+        // partidos: cada uno es una jornada, en orden publicado.
+        const string html = """
+            <html><body>
+            <h1>C.D. Vedruna F.S.</h1>
+            <table>
+              <tr><th>Local</th><th>Resultado</th><th>Visitante</th></tr>
+              <tr><td>C.D. Vedruna F.S.</td><td>12 - 3</td><td>Nawter Blanca F.S. B</td></tr>
+              <tr><td>E.D. Abanilla</td><td>7 - 6</td><td>C.D. Vedruna F.S.</td></tr>
+              <tr><td>C.D. Vedruna F.S.</td><td>-</td><td>F21 U.D. Roldán</td></tr>
+            </table>
+            </body></html>
+            """;
+
+        var club = ParsersSoloFutSal.ParsearClub(html, UrlClub);
+
+        Assert.Equal(new[] { 1, 2, 3 },
+            club.Calendario.Select(p => p.Jornada).ToArray());
+    }
+
+    [Fact]
+    public void DeterminarJornadaActual_UltimaConResultados()
+    {
+        var partidos = new List<Partido>
+        {
+            new() { Jornada = 13, GolesLocal = 7, GolesVisitante = 6 },
+            new() { Jornada = 14 },
+        };
+
+        Assert.Equal(13, ServicioExtraccion.DeterminarJornadaActual(partidos));
+        // Sin resultados aún: la primera pendiente. Sin números: 1.
+        Assert.Equal(5, ServicioExtraccion.DeterminarJornadaActual(
+            new List<Partido> { new() { Jornada = 5 }, new() { Jornada = 6 } }));
+        Assert.Equal(1, ServicioExtraccion.DeterminarJornadaActual(
+            new List<Partido> { new() { Jornada = 0, GolesLocal = 1, GolesVisitante = 0 } }));
     }
 }
