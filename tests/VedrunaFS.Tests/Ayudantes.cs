@@ -34,7 +34,7 @@ internal static class Ayudantes
     /// <summary>
     /// Vuelca los valores de las propiedades públicas de un objeto (y de sus
     /// colecciones) en un solo texto, para poder afirmar sobre el contenido
-    /// de una novedad, una tarjeta o una racha sin atarse a un único campo.
+    /// de una novedad o una racha sin atarse a un único campo.
     /// </summary>
     public static string Volcado(object? valor, int profundidad = 0)
     {

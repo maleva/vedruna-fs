@@ -59,9 +59,6 @@ public class ParsersSoloFutSalTests
         Assert.Equal<DateTime?>(new DateTime(2026, 12, 11, 21, 30, 0), vedruna.FechaHora);
         Contiene(vedruna.Pabellon ?? string.Empty, "Abanilla");
         Assert.Equal(UrlCalendario, vedruna.UrlFuente);
-        // El acta oficial es de la FFRM: SoloFutSal no rellena estos campos.
-        Assert.Null(vedruna.CodActa);
-        Assert.Null(vedruna.UrlActa);
 
         // Fecha escrita con mes abreviado y hora con «h».
         Assert.Equal<DateTime?>(new DateTime(2026, 12, 12, 18, 0, 0), partidos[1].FechaHora);

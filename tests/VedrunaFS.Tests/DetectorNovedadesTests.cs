@@ -15,14 +15,10 @@ public class DetectorNovedadesTests
 
     private static DatosCompeticion Datos(
         List<Partido>? partidos = null,
-        List<ClasificacionEquipo>? clasificacion = null,
-        List<Goleador>? goleadores = null,
-        List<Sancion>? sanciones = null) => new()
+        List<ClasificacionEquipo>? clasificacion = null) => new()
         {
             Partidos = partidos ?? [],
             Clasificacion = clasificacion ?? [],
-            Goleadores = goleadores ?? [],
-            Sanciones = sanciones ?? [],
         };
 
     private static Partido PartidoVedruna(int? golesLocal, int? golesVisitante) => new()
@@ -52,8 +48,7 @@ public class DetectorNovedadesTests
     {
         var actual = Datos(
             partidos: [PartidoVedruna(4, 2)],
-            clasificacion: [FilaVedruna(1)],
-            goleadores: [new Goleador { Nombre = "Pérez García, Juan", Equipo = EquipoObjetivo, Goles = 18 }]);
+            clasificacion: [FilaVedruna(1)]);
 
         var novedades = DetectorNovedades.Comparar(null, actual, EquipoObjetivo, Ahora);
 
@@ -103,50 +98,14 @@ public class DetectorNovedadesTests
     }
 
     [Fact]
-    public void GoleadorQueAumenta_AvisaDelNuevoTotal()
+    public void ResultadoCorregido_AvisaDelNuevoMarcador()
     {
-        var anterior = Datos(goleadores:
-            [new Goleador { Nombre = "Pérez García, Juan", Equipo = EquipoObjetivo, Goles = 17 }]);
-        var actual = Datos(goleadores:
-            [new Goleador { Nombre = "Pérez García, Juan", Equipo = EquipoObjetivo, Goles = 18 }]);
+        var anterior = Datos(partidos: [PartidoVedruna(4, 2)]);
+        var actual = Datos(partidos: [PartidoVedruna(4, 3)]);
 
         var novedades = DetectorNovedades.Comparar(anterior, actual, EquipoObjetivo, Ahora);
 
-        Assert.NotEmpty(novedades);
-        Assert.Contains(novedades, n =>
-        {
-            var texto = Volcado(n);
-            return texto.Contains("Pérez García", StringComparison.OrdinalIgnoreCase)
-                && texto.Contains("18", StringComparison.OrdinalIgnoreCase);
-        });
-    }
-
-    [Fact]
-    public void SancionNuevaDelEquipoObjetivo_Avisa()
-    {
-        var anterior = Datos();
-        var actual = Datos(sanciones:
-        [
-            new Sancion
-            {
-                Jugador = "Ruiz Sánchez, Mario",
-                Equipo = EquipoObjetivo,
-                Articulo = "92",
-                Descripcion = "Amonestación por formular observaciones al árbitro",
-                Jornada = 13,
-            },
-        ]);
-
-        var novedades = DetectorNovedades.Comparar(anterior, actual, EquipoObjetivo, Ahora);
-
-        Assert.NotEmpty(novedades);
-        Assert.Contains(novedades, n =>
-        {
-            var texto = Volcado(n);
-            return texto.Contains("Ruiz Sánchez", StringComparison.OrdinalIgnoreCase)
-                || texto.Contains("sanción", StringComparison.OrdinalIgnoreCase)
-                || texto.Contains("sancion", StringComparison.OrdinalIgnoreCase);
-        });
+        Assert.Contains(novedades, n => n.Tipo == "ResultadoModificado");
     }
 
     [Fact]
@@ -154,12 +113,10 @@ public class DetectorNovedadesTests
     {
         var anterior = Datos(
             partidos: [PartidoVedruna(4, 2)],
-            clasificacion: [FilaVedruna(1)],
-            goleadores: [new Goleador { Nombre = "Pérez García, Juan", Equipo = EquipoObjetivo, Goles = 18 }]);
+            clasificacion: [FilaVedruna(1)]);
         var actual = Datos(
             partidos: [PartidoVedruna(4, 2)],
-            clasificacion: [FilaVedruna(1)],
-            goleadores: [new Goleador { Nombre = "Pérez García, Juan", Equipo = EquipoObjetivo, Goles = 18 }]);
+            clasificacion: [FilaVedruna(1)]);
 
         var novedades = DetectorNovedades.Comparar(anterior, actual, EquipoObjetivo, Ahora);
 
