@@ -1,0 +1,62 @@
+@page
+@model ClasificacionModel
+@{
+    ViewData["Title"] = "Clasificación";
+}
+
+<h1>Clasificación</h1>
+
+@if (!Model.HayDatos)
+{
+    <partial name="_SinDatos" />
+}
+else if (Model.Filas.Count == 0)
+{
+    <p class="detalle">La última extracción no trajo la clasificación.</p>
+}
+else
+{
+    <section class="tarjeta">
+        <div class="tabla-envoltura">
+            <table>
+                <thead>
+                    <tr>
+                        <th class="numero">Pos.</th>
+                        <th>Equipo</th>
+                        <th class="numero">Pts</th>
+                        <th class="numero">PJ</th>
+                        <th class="numero">G</th>
+                        <th class="numero">E</th>
+                        <th class="numero">P</th>
+                        <th class="numero">GF</th>
+                        <th class="numero">GC</th>
+                        <th class="numero">Sanción</th>
+                        <th>Racha</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var fila in Model.Filas)
+                    {
+                        <tr class="@(UtilidadesEquipo.EsEquipoObjetivo(fila.Equipo) ? "fila-objetivo" : null)">
+                            <td class="numero">@fila.Posicion</td>
+                            <td>@fila.Equipo</td>
+                            <td class="numero"><strong>@fila.Puntos</strong></td>
+                            <td class="numero">@fila.Jugados</td>
+                            <td class="numero">@fila.Ganados</td>
+                            <td class="numero">@fila.Empatados</td>
+                            <td class="numero">@fila.Perdidos</td>
+                            <td class="numero">@Formato.OGuion(fila.GolesFavor)</td>
+                            <td class="numero">@Formato.OGuion(fila.GolesContra)</td>
+                            <td class="numero">@(fila.PuntosSancion != 0 ? fila.PuntosSancion.ToString() : "—")</td>
+                            <td>@Formato.OGuion(fila.Racha)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <p class="detalle">
+            PJ: partidos jugados · G/E/P: ganados, empatados, perdidos ·
+            GF/GC: goles a favor y en contra.
+        </p>
+    </section>
+}

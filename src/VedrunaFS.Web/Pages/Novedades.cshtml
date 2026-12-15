@@ -1,0 +1,40 @@
+@page
+@model NovedadesModel
+@{
+    ViewData["Title"] = "Novedades";
+}
+
+<h1>Novedades</h1>
+<p class="detalle">
+    Cambios detectados al comparar cada extracción con la anterior.
+</p>
+
+@if (!Model.HayDatos)
+{
+    <partial name="_SinDatos" />
+}
+else if (Model.Novedades.Count == 0)
+{
+    <p class="detalle">Todavía no se ha detectado ninguna novedad.</p>
+}
+else
+{
+    <section class="tarjeta">
+        <ul class="lista-novedades">
+            @foreach (var novedad in Model.Novedades)
+            {
+                <li>
+                    <div class="novedad-cabecera">
+                        <span class="etiqueta">@novedad.Tipo</span>
+                        <strong>@novedad.Titulo</strong>
+                        <span class="detalle">@Formato.FechaHora(novedad.DetectadaEl)</span>
+                    </div>
+                    @if (!string.IsNullOrWhiteSpace(novedad.Detalle))
+                    {
+                        <p class="detalle">@novedad.Detalle</p>
+                    }
+                </li>
+            }
+        </ul>
+    </section>
+}

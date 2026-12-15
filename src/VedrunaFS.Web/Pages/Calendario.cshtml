@@ -1,0 +1,59 @@
+@page
+@model CalendarioModel
+@{
+    ViewData["Title"] = "Calendario";
+}
+
+<h1>Calendario del Vedruna</h1>
+
+@if (!Model.HayDatos)
+{
+    <partial name="_SinDatos" />
+}
+else if (Model.PartidosEquipo.Count == 0)
+{
+    <p class="detalle">No constan partidos del Vedruna en los datos extraídos.</p>
+}
+else
+{
+    <section class="tarjeta">
+        <div class="tabla-envoltura">
+            <table>
+                <thead>
+                    <tr>
+                        <th class="numero">Jornada</th>
+                        <th>Fecha y hora</th>
+                        <th>Local</th>
+                        <th class="numero">Resultado</th>
+                        <th>Visitante</th>
+                        <th>Pabellón</th>
+                        <th>Acta</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var partido in Model.PartidosEquipo)
+                    {
+                        <tr class="@(partido.Jugado ? null : "fila-pendiente")">
+                            <td class="numero">@partido.Jornada</td>
+                            <td>@Formato.FechaHora(partido.FechaHora)</td>
+                            <td class="@(UtilidadesEquipo.EsEquipoObjetivo(partido.Local) ? "equipo-objetivo" : null)">@partido.Local</td>
+                            <td class="numero"><strong>@Formato.Resultado(partido)</strong></td>
+                            <td class="@(UtilidadesEquipo.EsEquipoObjetivo(partido.Visitante) ? "equipo-objetivo" : null)">@partido.Visitante</td>
+                            <td>@Formato.OGuion(partido.Pabellon)</td>
+                            <td>
+                                @if (!string.IsNullOrWhiteSpace(partido.UrlActa))
+                                {
+                                    <a href="@partido.UrlActa" target="_blank" rel="noopener">Acta</a>
+                                }
+                                else
+                                {
+                                    <text>—</text>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+}

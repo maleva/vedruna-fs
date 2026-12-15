@@ -1,0 +1,18 @@
+@page
+@model ErrorModel
+@{
+    ViewData["Title"] = "Error";
+}
+
+<section class="tarjeta aviso">
+    <h1>Algo ha salido mal</h1>
+    <p>
+        Se ha producido un error al procesar la petición. Prueba a recargar la
+        página; si sigue fallando, avisa al responsable de la web.
+    </p>
+    @if (Model.MostrarId)
+    {
+        <p class="detalle">Identificador de la petición: <code>@Model.IdPeticion</code></p>
+    }
+    <p><a asp-page="/Index">Volver al inicio</a></p>
+</section>

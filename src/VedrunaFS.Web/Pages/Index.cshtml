@@ -1,0 +1,179 @@
+@page
+@model IndexModel
+@{
+    ViewData["Title"] = "Inicio";
+}
+
+<section class="portada">
+    <h1>Vedruna FS</h1>
+    <p class="portada-subtitulo">
+        Clasificación, resultados, goleadores y sanciones de la competición,
+        con los datos oficiales de la federación.
+    </p>
+</section>
+
+@if (!Model.HayDatos)
+{
+    <partial name="_SinDatos" />
+}
+else
+{
+    @if (Model.FilaVedruna is { } fila)
+    {
+        <section class="resumen" aria-label="Resumen del Vedruna">
+            <article class="tarjeta dato">
+                <span class="dato-valor">@fila.Posicion.º</span>
+                <span class="dato-etiqueta">Posición</span>
+            </article>
+            <article class="tarjeta dato">
+                <span class="dato-valor">@fila.Puntos</span>
+                <span class="dato-etiqueta">Puntos</span>
+            </article>
+            <article class="tarjeta dato">
+                <span class="dato-valor">@fila.Ganados-@fila.Empatados-@fila.Perdidos</span>
+                <span class="dato-etiqueta">Ganados-Empatados-Perdidos</span>
+            </article>
+            <article class="tarjeta dato">
+                <span class="dato-valor">@Formato.OGuion(fila.Racha)</span>
+                <span class="dato-etiqueta">Racha</span>
+            </article>
+        </section>
+    }
+
+    <div class="columnas">
+        <section class="tarjeta">
+            <h2>Último resultado</h2>
+            @if (Model.UltimoPartido is { } ultimo)
+            {
+                <p class="partido">
+                    <span class="@(UtilidadesEquipo.EsEquipoObjetivo(ultimo.Local) ? "equipo-objetivo" : null)">@ultimo.Local</span>
+                    <strong class="marcador">@Formato.Resultado(ultimo)</strong>
+                    <span class="@(UtilidadesEquipo.EsEquipoObjetivo(ultimo.Visitante) ? "equipo-objetivo" : null)">@ultimo.Visitante</span>
+                </p>
+                <p class="detalle">
+                    Jornada @ultimo.Jornada · @Formato.FechaHora(ultimo.FechaHora)
+                    @if (!string.IsNullOrWhiteSpace(ultimo.Pabellon))
+                    {
+                        <text> · @ultimo.Pabellon</text>
+                    }
+                </p>
+                @if (!string.IsNullOrWhiteSpace(ultimo.UrlActa))
+                {
+                    <p><a href="@ultimo.UrlActa" target="_blank" rel="noopener">Ver acta en ffrm.es</a></p>
+                }
+            }
+            else
+            {
+                <p class="detalle">Aún no consta ningún partido jugado del Vedruna.</p>
+            }
+        </section>
+
+        <section class="tarjeta">
+            <h2>Próximo partido</h2>
+            @if (Model.ProximoPartido is { } proximo)
+            {
+                <p class="partido">
+                    <span class="@(UtilidadesEquipo.EsEquipoObjetivo(proximo.Local) ? "equipo-objetivo" : null)">@proximo.Local</span>
+                    <strong class="marcador">vs</strong>
+                    <span class="@(UtilidadesEquipo.EsEquipoObjetivo(proximo.Visitante) ? "equipo-objetivo" : null)">@proximo.Visitante</span>
+                </p>
+                <p class="detalle">
+                    Jornada @proximo.Jornada · @Formato.FechaHora(proximo.FechaHora)
+                    @if (!string.IsNullOrWhiteSpace(proximo.Pabellon))
+                    {
+                        <text> · @proximo.Pabellon</text>
+                    }
+                </p>
+            }
+            else
+            {
+                <p class="detalle">No constan partidos pendientes del Vedruna.</p>
+            }
+        </section>
+    </div>
+
+    <div class="columnas">
+        <section class="tarjeta">
+            <h2>Goleadores del equipo</h2>
+            @if (Model.GoleadoresEquipo.Count == 0)
+            {
+                <p class="detalle">Ningún jugador del Vedruna aparece en la tabla de goleadores.</p>
+            }
+            else
+            {
+                <div class="tabla-envoltura">
+                    <table>
+                        <thead>
+                            <tr><th>Jugador</th><th class="numero">Goles</th></tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var goleador in Model.GoleadoresEquipo)
+                            {
+                                <tr>
+                                    <td>@goleador.Nombre</td>
+                                    <td class="numero">@goleador.Goles</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+            <p class="detalle"><a asp-page="/Goleadores">Ver todos los goleadores</a></p>
+        </section>
+
+        <section class="tarjeta">
+            <h2>Sanciones del equipo</h2>
+            @if (Model.SancionesEquipo.Count == 0)
+            {
+                <p class="detalle">Sin sanciones registradas para el Vedruna.</p>
+            }
+            else
+            {
+                <ul class="lista-simple">
+                    @foreach (var sancion in Model.SancionesEquipo)
+                    {
+                        <li>
+                            <strong>@sancion.Jugador</strong> — @sancion.Descripcion
+                            @if (!string.IsNullOrWhiteSpace(sancion.FechaComite))
+                            {
+                                <span class="detalle">(@sancion.FechaComite)</span>
+                            }
+                        </li>
+                    }
+                </ul>
+            }
+            <p class="detalle"><a asp-page="/Sanciones">Ver todas las sanciones</a></p>
+        </section>
+    </div>
+
+    @if (Model.NovedadesRecientes.Count > 0)
+    {
+        <section class="tarjeta">
+            <h2>Novedades recientes</h2>
+            <ul class="lista-simple">
+                @foreach (var novedad in Model.NovedadesRecientes)
+                {
+                    <li>
+                        <span class="etiqueta">@novedad.Tipo</span>
+                        <strong>@novedad.Titulo</strong>
+                        <span class="detalle">@Formato.FechaHora(novedad.DetectadaEl)</span>
+                    </li>
+                }
+            </ul>
+            <p class="detalle"><a asp-page="/Novedades">Ver todas las novedades</a></p>
+        </section>
+    }
+
+    @if (Model.Datos!.AvisosExtraccion is { Count: > 0 } avisos)
+    {
+        <section class="tarjeta aviso">
+            <h2>Avisos de la última extracción</h2>
+            <ul class="lista-simple">
+                @foreach (var aviso in avisos)
+                {
+                    <li>@aviso</li>
+                }
+            </ul>
+        </section>
+    }
+}

@@ -1,0 +1,62 @@
+@page
+@model ActualizarModel
+@{
+    ViewData["Title"] = "Actualizar";
+}
+
+<h1>Actualizar datos</h1>
+
+<section class="tarjeta">
+    <p>
+        La web extrae los datos de
+        <a href="https://www.ffrm.es" target="_blank" rel="noopener">ffrm.es</a>
+        automáticamente cada pocas horas.
+        @if (Model.Datos?.ActualizadoEl is { } actualizadoEl)
+        {
+            <text>La última actualización fue el @Formato.FechaHora(actualizadoEl).</text>
+        }
+        else
+        {
+            <text>Todavía no se ha hecho ninguna extracción.</text>
+        }
+    </p>
+    <p>
+        Si necesitas los datos ahora mismo (por ejemplo, justo después de un
+        partido), puedes forzar una extracción inmediata con la clave de
+        actualización. La extracción respeta el ritmo de peticiones configurado,
+        así que puede tardar un poco.
+    </p>
+
+    @if (Model.Mensaje is not null)
+    {
+        <p class="mensaje @(Model.Correcto == true ? "mensaje-ok" : "mensaje-error")" role="status">
+            @Model.Mensaje
+        </p>
+    }
+
+    @if (!Model.ClaveConfigurada)
+    {
+        <div class="mensaje mensaje-error" role="status">
+            <p>
+                <strong>La actualización manual está desactivada</strong> porque no
+                hay ninguna clave configurada.
+            </p>
+            <p>
+                Para activarla, el responsable de la web debe configurar
+                <code>Actualizacion:ClaveActualizacionManual</code> en
+                <code>appsettings.json</code> o, mejor, en la variable de entorno
+                <code>Actualizacion__ClaveActualizacionManual</code>, y reiniciar
+                la aplicación. Hasta entonces no se puede forzar ninguna
+                extracción desde esta página.
+            </p>
+        </div>
+    }
+    else
+    {
+        <form method="post" asp-page="/Actualizar" class="formulario-clave">
+            <label for="clave">Clave de actualización</label>
+            <input id="clave" name="Clave" type="password" autocomplete="current-password" required />
+            <button type="submit" class="boton">Extraer ahora</button>
+        </form>
+    }
+</section>

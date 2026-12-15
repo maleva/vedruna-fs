@@ -1,0 +1,87 @@
+@page
+@model ResultadosModel
+@{
+    ViewData["Title"] = $"Resultados · Jornada {Model.JornadaSeleccionada}";
+}
+
+<h1>Resultados</h1>
+
+@if (!Model.HayDatos)
+{
+    <partial name="_SinDatos" />
+}
+else
+{
+    <form method="get" class="selector-jornada">
+        <label for="jornada">Jornada</label>
+        <select id="jornada" name="jornada" onchange="this.form.submit()">
+            @for (var jornada = 1; jornada <= Model.TotalJornadas; jornada++)
+            {
+                <option value="@jornada" selected="@(jornada == Model.JornadaSeleccionada)">
+                    Jornada @jornada@(jornada == Model.Datos!.JornadaActual ? " (actual)" : "")
+                </option>
+            }
+        </select>
+        <noscript><button type="submit" class="boton">Ver</button></noscript>
+
+        <span class="selector-enlaces">
+            @if (Model.JornadaSeleccionada > 1)
+            {
+                <a asp-page="/Resultados" asp-route-jornada="@(Model.JornadaSeleccionada - 1)">← Anterior</a>
+            }
+            @if (Model.JornadaSeleccionada < Model.TotalJornadas)
+            {
+                <a asp-page="/Resultados" asp-route-jornada="@(Model.JornadaSeleccionada + 1)">Siguiente →</a>
+            }
+        </span>
+    </form>
+
+    <section class="tarjeta">
+        <h2>Jornada @Model.JornadaSeleccionada</h2>
+        @if (Model.PartidosJornada.Count == 0)
+        {
+            <p class="detalle">No constan partidos de esta jornada en los datos extraídos.</p>
+        }
+        else
+        {
+            <div class="tabla-envoltura">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Fecha y hora</th>
+                            <th>Local</th>
+                            <th class="numero">Resultado</th>
+                            <th>Visitante</th>
+                            <th>Pabellón</th>
+                            <th>Árbitro</th>
+                            <th>Acta</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var partido in Model.PartidosJornada)
+                        {
+                            <tr class="@(UtilidadesEquipo.JuegaElObjetivo(partido) ? "fila-objetivo" : null)">
+                                <td>@Formato.FechaHora(partido.FechaHora)</td>
+                                <td class="@(UtilidadesEquipo.EsEquipoObjetivo(partido.Local) ? "equipo-objetivo" : null)">@partido.Local</td>
+                                <td class="numero"><strong>@Formato.Resultado(partido)</strong></td>
+                                <td class="@(UtilidadesEquipo.EsEquipoObjetivo(partido.Visitante) ? "equipo-objetivo" : null)">@partido.Visitante</td>
+                                <td>@Formato.OGuion(partido.Pabellon)</td>
+                                <td>@Formato.OGuion(partido.Arbitro)</td>
+                                <td>
+                                    @if (!string.IsNullOrWhiteSpace(partido.UrlActa))
+                                    {
+                                        <a href="@partido.UrlActa" target="_blank" rel="noopener">Acta</a>
+                                    }
+                                    else
+                                    {
+                                        <text>—</text>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+}
