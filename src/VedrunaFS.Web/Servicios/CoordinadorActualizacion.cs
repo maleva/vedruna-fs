@@ -75,6 +75,18 @@ public sealed class CoordinadorActualizacion
                 try
                 {
                     _datos = await _almacen.CargarAsync();
+                    if (_datos is not null)
+                    {
+                        // Copia guardada con jornadas mal etiquetadas o
+                        // novedades falsas de una regeneración errónea
+                        // («Resultado jornada 8» para todo): sanear al
+                        // cargar para no servirlas hasta la próxima
+                        // actualización, que guardará ya la copia limpia.
+                        ParsersSoloFutSal.CorregirJornadasNoFiables(_datos.Partidos);
+                        ParsersSoloFutSal.CorregirJornadasNoFiables(_datos.CalendarioEquipo);
+                        _datos.Novedades = DetectorNovedades.SanearHistorico(
+                            _datos.Novedades, _datos);
+                    }
                 }
                 catch (Exception ex)
                 {
@@ -118,6 +130,20 @@ public sealed class CoordinadorActualizacion
             var detectadas = new List<Novedad>();
             if (!ReferenceEquals(anteriores, nuevos))
             {
+                // Sanear la copia anterior antes de comparar: con las
+                // jornadas mal etiquetadas, todo resultado conocido
+                // saldría como novedad al corregirse la etiqueta, y el
+                // histórico guardado puede traer novedades falsas de
+                // la regeneración errónea («Resultado jornada 8»).
+                if (anteriores is not null)
+                {
+                    ParsersSoloFutSal.CorregirJornadasNoFiables(anteriores.Partidos);
+                    ParsersSoloFutSal.CorregirJornadasNoFiables(anteriores.CalendarioEquipo);
+                    anteriores.Novedades = DetectorNovedades.SanearHistorico(
+                        anteriores.Novedades,
+                        nuevos.Partidos.Count > 0 ? nuevos : anteriores);
+                }
+
                 detectadas = DetectorNovedades.Comparar(
                     anteriores, nuevos, NombreEquipoObjetivo(), DateTimeOffset.Now);
 
