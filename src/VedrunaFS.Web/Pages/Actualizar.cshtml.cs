@@ -6,12 +6,12 @@ using VedrunaFS.Web.Servicios;
 namespace VedrunaFS.Web.Pages;
 
 /// <summary>
-/// Actualización manual: fuerza una extracción inmediata de ffrm.es si se
+/// Actualización manual: fuerza una extracción inmediata mixta (SoloFutSal y ffrm.es) si se
 /// introduce la clave configurada en «Actualizacion:ClaveActualizacionManual».
 ///
 /// Si la clave configurada está vacía, la actualización manual está
 /// desactivada: la página lo explica y no se extrae nada, para que nadie
-/// pueda forzar extracciones contra ffrm.es sin permiso.
+/// pueda forzar extracciones contra SoloFutSal o ffrm.es sin permiso.
 /// </summary>
 public sealed class ActualizarModel : PaginaBase
 {

@@ -8,9 +8,12 @@
 
 <section class="tarjeta">
     <p>
-        La web extrae los datos de
-        <a href="https://www.ffrm.es" target="_blank" rel="noopener">ffrm.es</a>
-        automáticamente cada pocas horas.
+        La web extrae automáticamente cada pocas horas los resultados, el
+        calendario y la clasificación de
+        <a href="https://salacanario.es/murcia-primera-preferente-autonomica" target="_blank" rel="noopener">SoloFutSal (salacanario.es)</a>,
+        citando la fuente, y los goleadores, las sanciones, la plantilla y
+        las actas de
+        <a href="https://www.ffrm.es" target="_blank" rel="noopener">ffrm.es</a>.
         @if (Model.Datos?.ActualizadoEl is { } actualizadoEl)
         {
             <text>La última actualización fue el @Formato.FechaHora(actualizadoEl).</text>

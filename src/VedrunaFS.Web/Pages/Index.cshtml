@@ -7,8 +7,8 @@
 <section class="portada">
     <h1>Vedruna FS</h1>
     <p class="portada-subtitulo">
-        Clasificación, resultados, goleadores y sanciones de la competición,
-        con los datos oficiales de la federación.
+        Clasificación y resultados de SoloFutSal, y goleadores, sanciones
+        y actas de la federación, todo centrado en el Vedruna.
     </p>
 </section>
 
@@ -39,6 +39,8 @@ else
             </article>
         </section>
     }
+
+    <partial name="_FuenteSoloFutSal" />
 
     <div class="columnas">
         <section class="tarjeta">
@@ -118,6 +120,7 @@ else
                     </table>
                 </div>
             }
+            <partial name="_FuenteFfrm" />
             <p class="detalle"><a asp-page="/Goleadores">Ver todos los goleadores</a></p>
         </section>
 
@@ -142,6 +145,7 @@ else
                     }
                 </ul>
             }
+            <partial name="_FuenteFfrm" />
             <p class="detalle"><a asp-page="/Sanciones">Ver todas las sanciones</a></p>
         </section>
     </div>
