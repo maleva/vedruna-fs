@@ -2,7 +2,7 @@
 
   <!--
     VedrunaFS.Web: sitio web (Razor Pages) que presenta los datos de la
-    competición extraídos de ffrm.es por VedrunaFS.Extractor.
+    competición extraídos por VedrunaFS.Extractor (SoloFutSal y ffrm.es).
   -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
