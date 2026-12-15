@@ -181,10 +181,13 @@ public static class GeneradorSitio
         var sb = new StringBuilder();
         var fila = datos.Clasificacion.FirstOrDefault(
             f => EsObjetivo(f.Equipo, opciones));
-        // Último jugado y próximo por jornada y, a igualdad (o si la
-        // fuente no etiquetó jornadas), por fecha: ordenar solo por
-        // jornada con todos a 0 dejaba el primer partido de la lista
-        // como «último resultado».
+        // Último jugado y próximo por jornada asignada (la del
+        // calendario del club, ya validada/reasignada por posición en
+        // el parser) y solo a igualdad por fecha: si las fechas no se
+        // parsean, manda la jornada, no el orden de la lista. Con
+        // todas las jornadas iguales («Jornada 8») y sin fechas, este
+        // orden dejaba el primer partido de la temporada como último
+        // resultado.
         var ultimo = datos.CalendarioEquipo
             .Where(p => p.Jugado)
             .OrderByDescending(p => p.Jornada)

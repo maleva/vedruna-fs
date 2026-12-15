@@ -92,6 +92,23 @@ if (datos.Partidos.Count == 0 && datos.Clasificacion.Count == 0)
     datos = anteriores;
 }
 
+// Saneamiento de jornadas: si una copia anterior (datos.json de la
+// caché) trae todas las jornadas mal etiquetadas —la web salió con una
+// única «Jornada 8» para los 240 partidos y los 30 del club—, se
+// reasignan por el orden publicado antes de generar, en vez de
+// republicar el error hasta la próxima extracción buena.
+if (ParsersSoloFutSal.CorregirJornadasNoFiables(datos.Partidos)
+    | ParsersSoloFutSal.CorregirJornadasNoFiables(datos.CalendarioEquipo))
+{
+    datos.JornadaActual = Math.Max(
+        ServicioExtraccion.DeterminarJornadaActual(
+            datos.Partidos.Concat(datos.CalendarioEquipo)),
+        datos.Clasificacion.Select(fila => fila.Jugados).DefaultIfEmpty(0).Max());
+    Console.WriteLine(
+        $"Aviso: jornadas no fiables reasignadas por orden publicado; " +
+        $"jornada actual {datos.JornadaActual}.");
+}
+
 var opcionesSitio = new OpcionesSitio(
     NombreEquipoObjetivo: opcionesSoloFutSal.NombreEquipoObjetivo,
     UrlFuente: opcionesSoloFutSal.UrlCompeticion(),
@@ -150,6 +167,16 @@ static async Task<DatosCompeticion> ExtraerYDetectarNovedadesAsync(
         Registro = mensaje => Console.WriteLine(mensaje),
     };
     var datos = await servicio.ExtraerAsync(forzar);
+
+    // La copia anterior puede traer las jornadas mal etiquetadas (el
+    // «Jornada 8» para todo): sanearla antes de comparar evita que
+    // todos los resultados ya conocidos salgan como novedad al
+    // corregirse la etiqueta, porque la clave del detector la incluye.
+    if (anteriores is not null)
+    {
+        ParsersSoloFutSal.CorregirJornadasNoFiables(anteriores.Partidos);
+        ParsersSoloFutSal.CorregirJornadasNoFiables(anteriores.CalendarioEquipo);
+    }
 
     var detectadas = DetectorNovedades.Comparar(
         anteriores, datos, opciones.NombreEquipoObjetivo, DateTimeOffset.UtcNow);
