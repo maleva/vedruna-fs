@@ -26,6 +26,13 @@ namespace VedrunaFS.Extractor;
 /// </summary>
 public class ServicioExtraccion
 {
+    /// <summary>
+    /// Tiempo máximo de la extracción completa (las 3 páginas, con sus
+    /// reintentos y pausas). Pasado ese tiempo se devuelve lo que haya,
+    /// con aviso, en vez de seguir esperando.
+    /// </summary>
+    private static readonly TimeSpan TiempoMaximoExtraccion = TimeSpan.FromMinutes(3);
+
     private readonly ClienteSoloFutSal _clienteSoloFutSal;
     private readonly OpcionesSoloFutSal _opcionesSoloFutSal;
 
@@ -43,6 +50,18 @@ public class ServicioExtraccion
     }
 
     /// <summary>
+    /// Registro diagnóstico opcional: recibe el resultado de cada sección
+    /// (página pedida, filas que reconoció el parser y avisos). El
+    /// generador de GitHub Pages lo conecta a la consola; sin él, una
+    /// extracción vacía no dejaba rastro de si falló la red, el código
+    /// HTTP o el parser.
+    /// </summary>
+    public Action<string>? Registro { get; set; }
+
+    /// <summary>Escribe una línea en el registro diagnóstico, si hay uno.</summary>
+    private void Registrar(string mensaje) => Registro?.Invoke(mensaje);
+
+    /// <summary>
     /// Realiza la extracción completa de SoloFutSal y devuelve los datos.
     /// No guarda en disco ni calcula novedades: de eso se encargan
     /// <see cref="AlmacenDatos"/> y <see cref="DetectorNovedades"/> en la
@@ -57,18 +76,43 @@ public class ServicioExtraccion
         var datos = new DatosCompeticion();
         var avisos = datos.AvisosExtraccion;
 
+        // Límite duro de la extracción completa, enlazado con la
+        // cancelación de quien llama.
+        using var limiteTotal = CancellationTokenSource
+            .CreateLinkedTokenSource(cancellationToken);
+        limiteTotal.CancelAfter(TiempoMaximoExtraccion);
+        var token = limiteTotal.Token;
+        Registrar(
+            $"[Extracción] Empezando extracción de SoloFutSal " +
+            $"(límite total {TiempoMaximoExtraccion.TotalMinutes:0} min, forzar: {forzar}).");
+
         // 1) Calendario completo: de él salen los resultados de todas las
         //    jornadas y la jornada actual.
         try
         {
             var url = _opcionesSoloFutSal.UrlCalendario();
             var descarga = await ObtenerSoloFutSalAsync(
-                url, "el calendario", forzar, avisos, cancellationToken);
+                url, "el calendario", forzar, avisos, token);
             datos.Partidos = ParsersSoloFutSal.ParsearCalendario(descarga.Html, url);
+            Registrar(
+                $"[Extracción] Calendario: {datos.Partidos.Count} partidos reconocidos " +
+                $"en {descarga.Html.Length} caracteres de HTML.");
+            if (datos.Partidos.Count == 0)
+            {
+                Registrar(
+                    $"[Extracción] El HTML del calendario no parece el esperado; empieza así: " +
+                    Resumen(descarga.Html));
+            }
             if (datos.Partidos.Count == 0)
             {
                 avisos.Add("El calendario de SoloFutSal se descargó pero no se reconoció ningún partido.");
             }
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            avisos.Add(
+                $"Se agotó el tiempo máximo de extracción ({TiempoMaximoExtraccion.TotalMinutes:0} min) " +
+                "pidiendo el calendario de SoloFutSal.");
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -83,12 +127,27 @@ public class ServicioExtraccion
         {
             var url = _opcionesSoloFutSal.UrlClasificacion();
             var descarga = await ObtenerSoloFutSalAsync(
-                url, "la clasificación", forzar, avisos, cancellationToken);
+                url, "la clasificación", forzar, avisos, token);
             datos.Clasificacion = ParsersSoloFutSal.ParsearClasificacion(descarga.Html);
+            Registrar(
+                $"[Extracción] Clasificación: {datos.Clasificacion.Count} filas reconocidas " +
+                $"en {descarga.Html.Length} caracteres de HTML.");
+            if (datos.Clasificacion.Count == 0)
+            {
+                Registrar(
+                    $"[Extracción] El HTML de la clasificación no parece el esperado; empieza así: " +
+                    Resumen(descarga.Html));
+            }
             if (datos.Clasificacion.Count == 0)
             {
                 avisos.Add("La clasificación de SoloFutSal se descargó pero no se reconoció ninguna fila.");
             }
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            avisos.Add(
+                $"Se agotó el tiempo máximo de extracción ({TiempoMaximoExtraccion.TotalMinutes:0} min) " +
+                "pidiendo la clasificación de SoloFutSal.");
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -106,15 +165,24 @@ public class ServicioExtraccion
         {
             var url = _opcionesSoloFutSal.UrlClub();
             var descarga = await ObtenerSoloFutSalAsync(
-                url, "la ficha del club", forzar, avisos, cancellationToken);
+                url, "la ficha del club", forzar, avisos, token);
             var club = ParsersSoloFutSal.ParsearClub(descarga.Html, url);
             datos.CalendarioEquipo = club.Calendario;
+            Registrar(
+                $"[Extracción] Ficha del club: {datos.CalendarioEquipo.Count} partidos del equipo " +
+                $"en {descarga.Html.Length} caracteres de HTML.");
             if (datos.CalendarioEquipo.Count == 0)
             {
                 avisos.Add(
                     "La ficha del club de SoloFutSal no trajo su calendario; " +
                     "se usa el calendario general filtrado por el equipo.");
             }
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            avisos.Add(
+                $"Se agotó el tiempo máximo de extracción ({TiempoMaximoExtraccion.TotalMinutes:0} min) " +
+                "pidiendo la ficha del club de SoloFutSal.");
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -131,6 +199,16 @@ public class ServicioExtraccion
         }
 
         datos.ActualizadoEl = DateTimeOffset.UtcNow;
+        Registrar(
+            $"[Extracción] Terminada: {datos.Partidos.Count} partidos, " +
+            $"{datos.Clasificacion.Count} filas de clasificación, " +
+            $"{datos.CalendarioEquipo.Count} partidos del equipo, " +
+            $"jornada actual {datos.JornadaActual}, {avisos.Count} aviso(s).");
+        foreach (var aviso in avisos)
+        {
+            Registrar($"[Extracción] Aviso: {aviso}");
+        }
+
         return datos;
     }
 
@@ -209,6 +287,18 @@ public class ServicioExtraccion
 
         var (corto, largo) = na.Length <= nb.Length ? (na, nb) : (nb, na);
         return corto.Length >= 4 && largo.Contains(corto);
+    }
+
+    /// <summary>
+    /// Primeros caracteres de un HTML en una sola línea, para registrar
+    /// qué llegó cuando el parser no reconoce nada (página de bloqueo,
+    /// consentimiento o cambio de maquetación).
+    /// </summary>
+    private static string Resumen(string html)
+    {
+        var unaLinea = string.Join(
+            " ", html.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        return unaLinea.Length <= 200 ? unaLinea : unaLinea[..200] + "…";
     }
 
     /// <summary>Nombre en minúsculas, sin acentos, puntuación ni espacios.</summary>

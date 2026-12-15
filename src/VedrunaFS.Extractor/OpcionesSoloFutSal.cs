@@ -54,6 +54,23 @@ public class OpcionesSoloFutSal
     public int HorasCacheHtml { get; set; } = 6;
 
     /// <summary>
+    /// Segundos máximos de cada intento de petición (conexión, cabeceras y
+    /// lectura completa del HTML). Límite duro: si SoloFutSal no responde
+    /// en ese tiempo —p. ej. si descarta en silencio las IP de un centro de
+    /// datos—, el intento se cancela y se registra, en vez de esperar al
+    /// timeout genérico del <see cref="HttpClient"/>. El cliente lo acota
+    /// entre 1 y 120 segundos.
+    /// </summary>
+    public int SegundosTimeoutPeticion { get; set; } = 30;
+
+    /// <summary>
+    /// Intentos totales por página (el primero más los reintentos ante
+    /// 408/429/5xx, errores de red o timeout). El cliente lo acota entre
+    /// 1 y 5; con el valor por defecto son 2 reintentos como máximo.
+    /// </summary>
+    public int IntentosMaximosPeticion { get; set; } = 3;
+
+    /// <summary>
     /// Directorio de la caché HTML de SoloFutSal y del JSON de datos
     /// (relativo o absoluto). Al publicar debe ser un directorio
     /// persistente y escribible por la aplicación.

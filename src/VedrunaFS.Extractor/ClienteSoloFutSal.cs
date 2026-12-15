@@ -26,14 +26,22 @@ public sealed record HtmlSoloFutSal(string Html, bool DesdeCache, bool EsCopiaCa
 /// en una caché en disco por hash de URL. Si la red falla y existe una
 /// copia caducada en caché, la devuelve marcada como caducada antes que
 /// dejar la extracción sin resultados, calendario ni clasificación.
+///
+/// Límites duros para que nunca se quede colgado ni falle en silencio:
+/// timeout por intento (configurable, 30 s por defecto), intentos totales
+/// acotados (3 por defecto), espera entre reintentos acotada a 30 s y
+/// registro opcional de cada paso —URL, intento, código HTTP, bytes y
+/// error— en <see cref="Registro"/>. Sin ese registro, una extracción
+/// vacía desde un servidor (p. ej. GitHub Actions, cuyas IP puede
+/// bloquear SoloFutSal con 403/429) no dejaba rastro del motivo.
 /// </summary>
 public class ClienteSoloFutSal
 {
     /// <summary>Pausa mínima obligada por el Crawl-delay de SoloFutSal.</summary>
     private const int SegundosMinimosEntrePeticiones = 5;
 
-    /// <summary>Número total de intentos por petición (el primero más los reintentos).</summary>
-    private const int MaxIntentos = 4;
+    /// <summary>Espera máxima entre reintentos, aunque el servidor pida más.</summary>
+    private static readonly TimeSpan EsperaMaximaReintento = TimeSpan.FromSeconds(30);
 
     /// <summary>
     /// Nombres de rastreadores que SoloFutSal bloquea expresamente. Si la
@@ -65,6 +73,26 @@ public class ClienteSoloFutSal
     }
 
     /// <summary>
+    /// Registro diagnóstico opcional: recibe una línea por paso (caché,
+    /// intento, código HTTP, bytes, espera de reintento y error). El
+    /// generador de GitHub Pages lo conecta a la consola para que el log
+    /// de Actions diga exactamente qué respondió SoloFutSal; la web puede
+    /// dejarlo a <c>null</c> o conectarlo a su propio registro.
+    /// </summary>
+    public Action<string>? Registro { get; set; }
+
+    /// <summary>Escribe una línea en el registro diagnóstico, si hay uno.</summary>
+    private void Registrar(string mensaje) => Registro?.Invoke(mensaje);
+
+    /// <summary>Intentos totales acotados según la configuración (1–5).</summary>
+    private int IntentosMaximos =>
+        Math.Clamp(_opciones.IntentosMaximosPeticion, 1, 5);
+
+    /// <summary>Timeout por intento acotado según la configuración (1–120 s).</summary>
+    private TimeSpan TimeoutPeticion =>
+        TimeSpan.FromSeconds(Math.Clamp(_opciones.SegundosTimeoutPeticion, 1, 120));
+
+    /// <summary>
     /// Obtiene el HTML de una URL de SoloFutSal: primero mira la caché en
     /// disco y solo pide a la red si no hay copia fresca o si se fuerza la
     /// actualización. Si la red falla, devuelve la copia caducada marcada
@@ -90,6 +118,8 @@ public class ClienteSoloFutSal
         if (!forzarActualizacion && EsFresca(rutaCache, vigencia))
         {
             var htmlCache = await File.ReadAllTextAsync(rutaCache, Encoding.UTF8, cancellationToken);
+            Registrar(
+                $"[SoloFutSal] Caché fresca para {url} ({htmlCache.Length} caracteres); no se pide a la red.");
             return new HtmlSoloFutSal(htmlCache, DesdeCache: true, EsCopiaCaducada: false);
         }
 
@@ -108,9 +138,14 @@ public class ClienteSoloFutSal
             {
                 var htmlCaducado = await File.ReadAllTextAsync(
                     rutaCache, Encoding.UTF8, cancellationToken);
+                Registrar(
+                    $"[SoloFutSal] Falló la red para {url} ({ex.Message}); " +
+                    $"se usa la copia caducada de caché ({htmlCaducado.Length} caracteres).");
                 return new HtmlSoloFutSal(htmlCaducado, DesdeCache: true, EsCopiaCaducada: true);
             }
 
+            Registrar(
+                $"[SoloFutSal] Falló la red para {url} y no hay copia en caché: {ex.Message}");
             throw;
         }
     }
@@ -140,28 +175,55 @@ public class ClienteSoloFutSal
 
     /// <summary>
     /// Envía la petición respetando el espaciado entre peticiones y
-    /// reintentando con espera creciente ante 408/429/5xx y errores de red.
+    /// reintentando con espera creciente y acotada ante 408/429/5xx,
+    /// errores de red y timeouts. Cada intento tiene su propio timeout
+    /// duro (<see cref="OpcionesSoloFutSal.SegundosTimeoutPeticion"/>) que
+    /// cubre conexión, cabeceras y lectura completa del HTML, y cada paso
+    /// queda en <see cref="Registro"/>: sin eso, un 403 por bloqueo de IP
+    /// o una página de consentimiento se traducían en «extracción vacía»
+    /// sin motivo visible.
     /// </summary>
     private async Task<string> EnviarConReintentosAsync(
         string url, CancellationToken cancellationToken)
     {
         Exception? ultimoError = null;
+        var intentosMaximos = IntentosMaximos;
 
-        for (var intento = 1; intento <= MaxIntentos; intento++)
+        for (var intento = 1; intento <= intentosMaximos; intento++)
         {
             TimeSpan? esperaReintento = null;
+            // Timeout duro por intento, enlazado con la cancelación de
+            // quien llama para distinguir «se acabó el tiempo» de
+            // «nos han cancelado».
+            using var limiteIntento = CancellationTokenSource
+                .CreateLinkedTokenSource(cancellationToken);
+            limiteIntento.CancelAfter(TimeoutPeticion);
+            var reloj = System.Diagnostics.Stopwatch.StartNew();
             try
             {
-                using var respuesta = await EnviarEspaciadoAsync(url, cancellationToken);
-                if (respuesta.IsSuccessStatusCode)
-                {
-                    return await respuesta.Content.ReadAsStringAsync(cancellationToken);
-                }
+                Registrar(
+                    $"[SoloFutSal] Pidiendo {url} (intento {intento}/{intentosMaximos}, " +
+                    $"timeout {TimeoutPeticion.TotalSeconds:0} s)…");
+                using var respuesta = await EnviarEspaciadoAsync(url, limiteIntento.Token);
+                var cuerpo = await respuesta.Content.ReadAsStringAsync(limiteIntento.Token);
+                reloj.Stop();
 
                 var codigo = (int)respuesta.StatusCode;
+                Registrar(
+                    $"[SoloFutSal] {url} → HTTP {codigo} ({respuesta.StatusCode}), " +
+                    $"{Encoding.UTF8.GetByteCount(cuerpo)} bytes en {reloj.ElapsedMilliseconds} ms.");
+                if (respuesta.IsSuccessStatusCode)
+                {
+                    return cuerpo;
+                }
+
+                // El principio del cuerpo delata la causa: página de
+                // bloqueo (403 de un WAF), consentimiento, mantenimiento…
+                Registrar(
+                    $"[SoloFutSal] Principio de la respuesta {codigo}: {Resumen(cuerpo)}");
                 var reintentable = codigo == 408 || codigo == 429 || codigo >= 500;
                 ultimoError = new HttpRequestException(
-                    $"SoloFutSal respondió {codigo} ({respuesta.StatusCode}).",
+                    $"SoloFutSal respondió {codigo} ({respuesta.StatusCode}) al pedir {url}.",
                     inner: null,
                     respuesta.StatusCode);
                 if (!reintentable)
@@ -172,33 +234,66 @@ public class ClienteSoloFutSal
                 esperaReintento = respuesta.Headers.RetryAfter?.Delta
                                  ?? TimeSpan.FromSeconds(Math.Pow(2, intento) * 2);
             }
-            catch (Exception ex) when ((ex is HttpRequestException or TaskCanceledException)
-                                       && !cancellationToken.IsCancellationRequested)
+            catch (OperationCanceledException ex)
+                when (!cancellationToken.IsCancellationRequested)
             {
-                // Error de red o tiempo de espera agotado: reintentable,
-                // salvo que ya sea el error HTTP no reintentable de arriba.
-                if (ex is HttpRequestException { StatusCode: not null } httpEx
-                    && (int)httpEx.StatusCode.Value is not (408 or 429) and < 500)
+                // No nos cancelaron: se agotó el timeout del intento (o el
+                // del HttpClient). Reintentable, pero registrado como tal.
+                reloj.Stop();
+                ultimoError = new HttpRequestException(
+                    $"SoloFutSal no respondió en {TimeoutPeticion.TotalSeconds:0} s al pedir {url} " +
+                    $"(intento {intento}/{intentosMaximos}).",
+                    ex);
+                Registrar($"[SoloFutSal] Timeout en {url}: {ultimoError.Message}");
+                esperaReintento = TimeSpan.FromSeconds(Math.Pow(2, intento) * 2);
+            }
+            catch (HttpRequestException ex)
+                when (!cancellationToken.IsCancellationRequested)
+            {
+                reloj.Stop();
+                // Error HTTP no reintentable (403, 404…): fuera sin
+                // reintentar, que reintentar un bloqueo solo lo agrava.
+                if (ex.StatusCode is not null
+                    && (int)ex.StatusCode.Value is not (408 or 429) and < 500)
                 {
+                    Registrar(
+                        $"[SoloFutSal] Error no reintentable en {url}: {ex.Message}");
                     throw;
                 }
 
                 ultimoError = ex;
+                Registrar(
+                    $"[SoloFutSal] Error de red en {url} " +
+                    $"(intento {intento}/{intentosMaximos}): {ex.Message}");
                 esperaReintento = TimeSpan.FromSeconds(Math.Pow(2, intento) * 2);
             }
 
-            if (intento < MaxIntentos && esperaReintento.HasValue)
+            if (intento < intentosMaximos && esperaReintento.HasValue)
             {
                 // Espera acotada: ni ridículamente corta ni eterna si el
                 // servidor pide un Retry-After desorbitado.
                 var espera = esperaReintento.Value;
                 if (espera < TimeSpan.FromSeconds(1)) espera = TimeSpan.FromSeconds(1);
-                if (espera > TimeSpan.FromMinutes(2)) espera = TimeSpan.FromMinutes(2);
+                if (espera > EsperaMaximaReintento) espera = EsperaMaximaReintento;
+                Registrar(
+                    $"[SoloFutSal] Reintentando {url} en {espera.TotalSeconds:0} s…");
                 await Task.Delay(espera, cancellationToken);
             }
         }
 
-        throw ultimoError ?? new HttpRequestException("No se pudo completar la petición a SoloFutSal.");
+        throw ultimoError ?? new HttpRequestException(
+            $"No se pudo completar la petición a SoloFutSal: {url}.");
+    }
+
+    /// <summary>
+    /// Primeros caracteres de un cuerpo en una sola línea, para registrar
+    /// qué devolvió el servidor sin volcar la página entera en el log.
+    /// </summary>
+    private static string Resumen(string cuerpo)
+    {
+        var unaLinea = string.Join(
+            " ", cuerpo.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        return unaLinea.Length <= 200 ? unaLinea : unaLinea[..200] + "…";
     }
 
     /// <summary>
