@@ -49,10 +49,10 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Descargar el código
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Instalar .NET 10
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@v5
         with:
           dotnet-version: '10.0.x'
 
@@ -63,7 +63,7 @@ jobs:
       # porque las entradas de caché son inmutables; restore-keys recupera
       # la más reciente.
       - name: Recuperar la caché de datos
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: datos-cache
           key: vedrunafs-datos-${{ github.run_id }}
@@ -81,10 +81,10 @@ jobs:
           ${{ inputs.forzar && '--forzar' || '' }}
 
       - name: Configurar GitHub Pages
-        uses: actions/configure-pages@v5
+        uses: actions/configure-pages@v6
 
       - name: Subir el sitio generado
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v5
         with:
           path: sitio
 
@@ -99,4 +99,4 @@ jobs:
     steps:
       - name: Desplegar en GitHub Pages
         id: despliegue
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
