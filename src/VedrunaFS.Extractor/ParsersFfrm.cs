@@ -299,13 +299,28 @@ public static partial class ParsersFfrm
                 continue;
             }
 
-            // Marcador: en su columna o, si no la hay, en cualquier celda «n-n».
+            // Marcador: en su columna. Si la tabla tiene columna de
+            // resultado y viene vacía o con «-», el partido no se ha
+            // jugado: no hay que buscar el marcador en otras celdas,
+            // porque la hora («12:00») o la fecha se leerían como un
+            // falso 12-0. Solo sin columna de resultado se busca un
+            // «n-n» en el resto de celdas, saltando fecha, hora y
+            // jornada, que nunca son el marcador.
             var (golesLocal, golesVisitante) = ParsearMarcador(TextoCelda(fila, columnas, "resultado"));
-            if (golesLocal is null)
+            if (golesLocal is null && !columnas.ContainsKey("resultado"))
             {
-                foreach (var celda in fila)
+                var columnasNoMarcador = new[] { "fecha", "hora", "jornada", "local", "visitante" }
+                    .Where(columnas.ContainsKey)
+                    .Select(campo => columnas[campo])
+                    .ToHashSet();
+                for (var i = 0; i < fila.Count; i++)
                 {
-                    (golesLocal, golesVisitante) = ParsearMarcador(celda.Texto);
+                    if (columnasNoMarcador.Contains(i) || EsHueco(fila[i]))
+                    {
+                        continue;
+                    }
+
+                    (golesLocal, golesVisitante) = ParsearMarcador(fila[i].Texto);
                     if (golesLocal is not null)
                     {
                         break;
@@ -1230,6 +1245,9 @@ public static partial class ParsersFfrm
     /// <summary>
     /// Marcador «n-n» (también «n – n» o «n:n») dentro de un texto.
     /// Devuelve (null, null) si no hay marcador, p. ej. «-» o «aplazado».
+    /// Antes de buscar se retiran fechas («20/12/2026», «20-12-2026») y
+    /// horas («12:00»), que con el mismo patrón se leerían como un
+    /// marcador falso (un partido a las 12:00 no va 12-0).
     /// </summary>
     private static (int? Local, int? Visitante) ParsearMarcador(string? texto)
     {
@@ -1238,7 +1256,10 @@ public static partial class ParsersFfrm
             return (null, null);
         }
 
-        var m = Regex.Match(texto, @"(?<!\d)(\d{1,2})\s*[-–—:]\s*(\d{1,2})(?!\d)");
+        var sinFechaNiHora = Regex.Replace(texto, @"(?<!\d)\d{1,2}[/-]\d{1,2}[/-]\d{2,4}(?!\d)", " ");
+        sinFechaNiHora = Regex.Replace(sinFechaNiHora, @"(?<!\d)\d{1,2}:\d{2}(?::\d{2})?(?!\d)", " ");
+
+        var m = Regex.Match(sinFechaNiHora, @"(?<!\d)(\d{1,2})\s*[-–—:]\s*(\d{1,2})(?!\d)");
         if (!m.Success)
         {
             return (null, null);
