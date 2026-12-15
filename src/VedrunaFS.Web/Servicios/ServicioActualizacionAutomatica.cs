@@ -44,7 +44,7 @@ public sealed class ServicioActualizacionAutomatica : BackgroundService
             if (NecesitaActualizacion(datos?.ActualizadoEl, intervalo))
             {
                 _registro.LogInformation(
-                    "Sin datos o datos caducados al arrancar: extrayendo de SoloFutSal y ffrm.es.");
+                    "Sin datos o datos caducados al arrancar: extrayendo de SoloFutSal.");
                 await _coordinador.ActualizarAsync(forzar: false, stoppingToken);
             }
             else

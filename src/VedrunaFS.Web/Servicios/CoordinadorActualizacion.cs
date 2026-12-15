@@ -31,7 +31,7 @@ public sealed class CoordinadorActualizacion
 
     private readonly AlmacenDatos _almacen;
     private readonly ServicioExtraccion _servicioExtraccion;
-    private readonly OpcionesFfrm _opcionesFfrm;
+    private readonly OpcionesSoloFutSal _opcionesSoloFutSal;
     private readonly ILogger<CoordinadorActualizacion> _registro;
 
     /// <summary>Serializa las extracciones (solo una a la vez).</summary>
@@ -46,12 +46,12 @@ public sealed class CoordinadorActualizacion
     public CoordinadorActualizacion(
         AlmacenDatos almacen,
         ServicioExtraccion servicioExtraccion,
-        OpcionesFfrm opcionesFfrm,
+        OpcionesSoloFutSal opcionesSoloFutSal,
         ILogger<CoordinadorActualizacion> registro)
     {
         _almacen = almacen;
         _servicioExtraccion = servicioExtraccion;
-        _opcionesFfrm = opcionesFfrm;
+        _opcionesSoloFutSal = opcionesSoloFutSal;
         _registro = registro;
     }
 
@@ -101,7 +101,7 @@ public sealed class CoordinadorActualizacion
     /// devuelve en el <see cref="ResultadoActualizacion"/>.
     /// </summary>
     /// <param name="forzar">
-    /// <see langword="true"/> para ignorar cachés y extraer de SoloFutSal y ffrm.es sí o sí
+    /// <see langword="true"/> para ignorar la caché y extraer de SoloFutSal sí o sí
     /// (actualización manual); <see langword="false"/> en la automática.
     /// </param>
     public async Task<ResultadoActualizacion> ActualizarAsync(
@@ -171,7 +171,7 @@ public sealed class CoordinadorActualizacion
     /// configurado se usa «Vedruna».
     /// </summary>
     private string NombreEquipoObjetivo() =>
-        string.IsNullOrWhiteSpace(_opcionesFfrm.NombreEquipoObjetivo)
+        string.IsNullOrWhiteSpace(_opcionesSoloFutSal.NombreEquipoObjetivo)
             ? "Vedruna"
-            : _opcionesFfrm.NombreEquipoObjetivo.Trim();
+            : _opcionesSoloFutSal.NombreEquipoObjetivo.Trim();
 }
