@@ -2,80 +2,70 @@
 
 Web en C# / .NET 10 (Razor Pages) para seguir la **Preferente
 Autonómica de fútbol sala** de Murcia, centrada en el
-**C.D. Vedruna F.S.**: resultados por jornada, clasificación, goleadores,
-sanciones, plantilla y calendario del equipo, actas de partido y novedades
-desde la última extracción.
+**C.D. Vedruna F.S.**: clasificación, resultados por jornada, calendario
+del equipo y novedades desde la última actualización.
 
-La fuente es **mixta**:
+La **única fuente es SoloFutSal** (salacanario.es): resultados,
+calendario completo, clasificación y calendario del club, citando la
+fuente en cada sección y en el pie de página, como piden sus
+condiciones para clubes. Está preparada para publicarse así, sin
+problemas.
 
-- **SoloFutSal** (salacanario.es): resultados, calendario completo,
-  clasificación y calendario del club, citando la fuente en la web.
-- **FFRM** (ffrm.es): goleadores, sanciones, ficha/plantilla del equipo y
-  actas oficiales, que SoloFutSal no publica.
+**No se extrae nada de la federación (ffrm.es).** Goleadores,
+sanciones, plantilla y actas no están en SoloFutSal y la web no los
+muestra; la página «Sobre esta web» lo explica y enlaza a ffrm.es solo
+a título informativo.
 
-> **Uso privado de momento.** Este proyecto es para uso personal de
-> Manuel en su propio equipo. La parte de SoloFutSal puede usarla el club
-> en su web citando la fuente, según sus condiciones; la parte de la FFRM
-> sigue siendo de uso privado hasta pedir autorización a la federación
-> (ver «Fuentes y aviso legal» y el borrador de correo al final).
-
-Datos de partida de la temporada **2026-27**: en la FFRM,
-`CodTemporada=22`, `CodCompeticion=24032662`, `CodGrupo=24032663` y
-`CodigoEquipo=24091938` (C.D. Vedruna F.S.); en SoloFutSal, la competición
+Datos de partida de la temporada **2026-27**: en SoloFutSal, la
+competición
 <https://salacanario.es/murcia-primera-preferente-autonomica> y el club
 `4673-cd-vedruna-fs`. A 15-12-2026 el Vedruna iba 1.º tras la jornada 13
-con 34 puntos en ambas fuentes; es solo el contexto con el que se
-construyó el proyecto, no un dato en vivo.
+con 34 puntos; es solo el contexto con el que se construyó el proyecto,
+no un dato en vivo.
 
-## Fuentes y aviso legal
+## Fuente y aviso legal
 
-### SoloFutSal (resultados, calendario y clasificación)
-
-- SoloFutSal (salacanario.es) dice en sus condiciones que **los clubes y
-  jugadores podrán usar su contenido en sus redes sociales y página web
-  citando siempre la fuente**. Por eso la web cita «Datos de SoloFutSal
-  (salacanario.es)» en resultados, calendario, clasificación y en el pie.
+- SoloFutSal (salacanario.es) dice en sus condiciones que **los clubes
+  y jugadores podrán usar su contenido en sus redes sociales y página
+  web citando siempre la fuente**. Por eso la web cita «Datos de
+  SoloFutSal (salacanario.es)», con enlace, en la portada, la
+  clasificación, los resultados, el calendario y el pie de página.
 - Su `robots.txt` permite el rastreo general con **`Crawl-delay: 5`**,
-  aunque bloquea por nombre a varios rastreadores de IA. El extractor se
-  identifica con su propio User-Agent de uso privado (nunca como uno de
-  los agentes bloqueados), respeta como mínimo cinco segundos entre
-  peticiones reales aunque se configure menos, cachea el HTML en
-  `datos-cache/html-solofutsal/` y solo pide tres páginas por extracción
-  (calendario, clasificación y ficha del club).
+  aunque bloquea por nombre a varios rastreadores de IA. El extractor
+  se identifica con su propio User-Agent (nunca como uno de los agentes
+  bloqueados), respeta como mínimo cinco segundos entre peticiones
+  reales aunque se configure menos, cachea el HTML en
+  `datos-cache/html-solofutsal/` y solo pide tres páginas por
+  extracción (calendario, clasificación y ficha del club), como máximo
+  cada 6 horas (configurable).
 - Si SoloFutSal no responde, se usa la copia en caché aunque esté
   caducada y la web muestra un aviso de que puede no recoger la última
   novedad. Si ni siquiera hay copia, esas secciones quedan vacías y el
   resto de la extracción sigue.
 - SoloFutSal no es la fuente oficial y no declara de dónde saca los
-  datos; para goleadores, sanciones, plantilla y actas se sigue con la
-  FFRM.
+  datos; un dato puede tardar en reflejarse o diferir del oficial. La
+  página «Sobre esta web» lo dice y enlaza a la web oficial de la
+  federación para goleadores, sanciones, plantilla y actas.
+- No se deben eludir bloqueos, límites ni medidas técnicas de la
+  fuente. Si SoloFutSal pide que se deje de acceder así, se para y
+  punto.
+- Al construir este proyecto **no se consultó salacanario.es**: el
+  código y las pruebas se escribieron sin hacer ninguna petición real,
+  y las pruebas usan fixtures HTML propios e inventados. La extracción
+  la ejecuta la web donde se publique, bajo la responsabilidad de quien
+  la publica.
 
-### FFRM (goleadores, sanciones, plantilla y actas)
+### Si algún día quieres goleadores y sanciones
 
-- La web de la FFRM (ffrm.es) publica un `robots.txt` y un aviso legal que
-  **prohíbe reproducir sus contenidos sin autorización expresa**. Que el
-  uso sea privado y sin ánimo de lucro no equivale a tener permiso.
-- Por ese motivo, **al construir este proyecto no se consultó ni
-  ffrm.es ni salacanario.es**: el código y las pruebas se escribieron sin
-  hacer ninguna petición real a ninguna de las dos fuentes, y las
-  pruebas usan fixtures HTML propios e inventados.
-- La extracción la ejecuta **Manuel en su equipo**, bajo su
-  responsabilidad, y está diseñada para ser educada con ambos
-  servidores: actualización automática como máximo cada 6 horas
-  (configurable), caché local en `datos-cache/` para no repetir
-  peticiones, pausas entre peticiones y botón de actualización manual
-  protegido con clave. De la FFRM ya no se piden las 30 páginas de
-  jornada: goleadores, ficha del equipo, su calendario (como puente
-  hacia las actas oficiales), las actas del Vedruna y, si se configura,
-  las sanciones.
-- No se deben eludir bloqueos, límites ni medidas técnicas de ninguna
-  fuente. Si alguna pide que se deje de acceder así, se para y punto.
-- **Antes de publicar** la parte de la FFRM, compartir esos datos o darle
-  cualquier uso público o comercial, hay que pedir permiso por escrito a
-  la FFRM. Al final de este README hay un borrador formal de correo para
-  eso.
+Esos datos solo los publica la federación, y su aviso legal prohíbe
+reproducir los contenidos de ffrm.es sin autorización expresa. Antes
+de extraerlos o publicarlos habría que **pedir permiso por escrito a
+la FFRM** (federación, finalidad, frecuencia de acceso con caché y
+pausas, cita de la fuente y compromiso de cesar si lo requieren) y
+esperar su respuesta. Mientras tanto, la web se queda solo con
+SoloFutSal.
 
-## Cómo arrancar
+## Cómo arrancar en local
 
 Requisito: SDK de .NET 10.
 
@@ -85,11 +75,11 @@ dotnet run --project src/VedrunaFS.Web
 
 Y abrir <http://localhost:5100>.
 
-La primera vez no habrá caché, así que la primera extracción puede tardar
-un poco (peticiones espaciadas a propósito). Después, la web sirve los
-datos de la caché local y se actualiza sola según el intervalo
-configurado; también se puede forzar con el botón de actualización
-manual, que pide la clave configurada.
+La primera vez no habrá caché, así que la primera extracción puede
+tardar un poco (peticiones espaciadas a propósito). Después, la web
+sirve los datos de la caché local y se actualiza sola según el
+intervalo configurado; también se puede forzar con el botón de
+actualización manual, que pide la clave configurada.
 
 Para compilar todo y ejecutar las pruebas (sin red, con fixtures
 locales):
@@ -98,27 +88,89 @@ locales):
 dotnet test VedrunaFS.slnx
 ```
 
+## Publicar la web
+
+La web es una aplicación ASP.NET Core normal: necesita un servidor que
+la mantenga en marcha, un directorio persistente y escribible para la
+caché (`datos-cache/` por defecto) y HTTPS de cara al público. La
+actualización automática corre dentro de la propia aplicación (al
+arrancar si no hay datos o están caducados, y después cada
+`Actualizacion:IntervaloHoras`), así que no hace falta ninguna tarea
+programada externa. La sonda `GET /salud` responde `ok` para
+comprobaciones del servidor o del contenedor.
+
+### Opción A: contenedor Docker
+
+El repositorio trae `Dockerfile` (compila con el SDK de .NET 10 y
+ejecuta con la imagen de ASP.NET Core, usuario sin privilegios):
+
+```bash
+docker build -t vedrunafs .
+docker run -d --name vedrunafs -p 8080:8080 \
+  -v vedrunafs-datos:/datos-cache \
+  -e Actualizacion__ClaveActualizacionManual='[clave propia]' \
+  vedrunafs
+```
+
+- Escucha en HTTP en el puerto 8080 del contenedor; el HTTPS lo pone
+  delante el proxy inverso o la plataforma que lo publique.
+- El volumen `vedrunafs-datos` guarda la caché HTML y `datos.json`
+  entre reinicios: sin volumen persistente, cada arranque volvería a
+  extraer de SoloFutSal.
+- La clave de actualización manual va por variable de entorno, nunca
+  en la imagen ni en el repositorio.
+
+### Opción B: servidor ASP.NET Core
+
+```bash
+dotnet publish src/VedrunaFS.Web -c Release -o /var/www/vedrunafs
+```
+
+Y ejecutar `dotnet VedrunaFS.Web.dll` como servicio (systemd, IIS con
+el módulo de ASP.NET Core, etc.), con variables de entorno:
+
+| Variable | Para qué |
+| --- | --- |
+| `ASPNETCORE_ENVIRONMENT=Production` | Activa HSTS, redirección a HTTPS y la página de error. |
+| `ASPNETCORE_URLS=http://127.0.0.1:5100` | Dirección interna si hay un proxy inverso delante (nginx, Caddy, IIS…) que termina el HTTPS. La app respeta `X-Forwarded-For/Proto` de proxies locales. |
+| `Actualizacion__ClaveActualizacionManual` | Clave del botón «Actualizar». Sin ella, la actualización manual queda desactivada. |
+| `SoloFutSal__DirectorioCache` | Directorio persistente y escribible para la caché y `datos.json` (p. ej. `/var/lib/vedrunafs/datos-cache`). |
+
+Notas de publicación:
+
+- **HTTPS**: imprescindible de cara al público. Lo habitual es un
+  proxy inverso con certificado (Let's Encrypt) delante de la app en
+  HTTP local; la app ya fuerza HSTS y redirección a HTTPS en
+  producción.
+- **Caché persistente**: el directorio de caché debe sobrevivir a
+  reinicios y redespliegues y ser escribible por el usuario del
+  servicio. Ahí viven el HTML cacheado de SoloFutSal y `datos.json`
+  con los últimos datos y el histórico de novedades (máximo 100).
+- **Una sola instancia**: la extracción automática y el histórico se
+  coordinan en memoria y en disco local; no escales a varias réplicas
+  sin replantear eso (se duplicarían peticiones a SoloFutSal).
+- **`AllowedHosts`**: en `appsettings.json` va a `*`; al publicar con
+  dominio propio conviene restringirlo a ese dominio.
+- **Primera extracción**: al primer arranque sin caché, la web pide
+  las tres páginas de SoloFutSal con sus pausas de 5 s; hasta que
+  termina, muestra el aviso de «todavía no hay datos».
+
 ## Configuración
 
-La configuración vive en `src/VedrunaFS.Web/appsettings.json`, en tres
-secciones: `SoloFutSal` (competición, club y ritmo), `Ffrm` (códigos y
-ritmo de extracción) y `Actualizacion` (intervalo y clave manual). Los
-valores que importan son:
+La configuración vive en `src/VedrunaFS.Web/appsettings.json`, en dos
+secciones: `SoloFutSal` (competición, club, equipo objetivo y ritmo) y
+`Actualizacion` (intervalo y clave manual). Todo puede sobrescribirse
+con variables de entorno usando `__` como separador (p. ej.
+`SoloFutSal__IdClub`). Los valores que importan son:
 
 | Qué | Clave | Valor de partida | Notas |
 | --- | --- | --- | --- |
 | Competición SoloFutSal | `SoloFutSal:UrlBaseCompeticion` | `https://salacanario.es/murcia-primera-preferente-autonomica` | De ella cuelgan `/clasificacion`, `/calendario` y `/clubs/…`. |
 | Club en SoloFutSal | `SoloFutSal:IdClub` / `SoloFutSal:SlugClub` | `4673` / `cd-vedruna-fs` | Ficha del C.D. Vedruna F.S. en SoloFutSal. |
-| Ritmo SoloFutSal | `SoloFutSal:SegundosEntrePeticiones`, `SoloFutSal:HorasCacheHtml`, `SoloFutSal:DirectorioCache` | `5`, `6`, `datos-cache` | La pausa nunca baja de 5 s (su Crawl-delay). Caché en `datos-cache/html-solofutsal/`. |
-| Temporada | `Ffrm:CodTemporada` | `22` | Temporada 2026-27. |
-| Competición | `Ffrm:CodCompeticion` | `24032662` | Preferente Autonómica F.S. |
-| Grupo | `Ffrm:CodGrupo` | `24032663` | Grupo del Vedruna en esa competición. |
-| Equipo objetivo | `Ffrm:CodigoEquipo` | `24091938` | C.D. Vedruna F.S.; `Ffrm:NombreEquipoObjetivo` debe coincidir con el nombre tal como aparece en las páginas, porque es el equipo que centran las novedades. |
-| Jornada de partida | `Ffrm:JornadaInicial` / `Ffrm:TotalJornadas` | `13` / `30` | Desde dónde se busca la jornada actual y cuántas jornadas tiene la liga. Conviene adelantar `JornadaInicial` de vez en cuando. |
-| Intervalo de actualización automática | `Actualizacion:IntervaloHoras` | `6` | Horas entre extracciones automáticas (`Actualizacion:ExtraccionAutomatica` en `true`). No bajarlo sin necesidad: cada extracción son varias peticiones a ambas fuentes. |
-| Clave de actualización manual | `Actualizacion:ClaveActualizacionManual` | vacía | La que pide el botón de actualizar. Si está vacía, la actualización manual queda desactivada. Poner una propia, no compartirla y no subirla a ningún repositorio público; mejor por variable de entorno (`Actualizacion__ClaveActualizacionManual`) o configuración local que en el `appsettings.json` versionado. |
-| Ritmo y caché | `Ffrm:SegundosEntrePeticiones`, `Ffrm:HorasCacheHtml`, `Ffrm:DirectorioCache` | `3`, `6`, `datos-cache` | Pausa mínima entre peticiones, frescura de la caché HTML y carpeta de la caché local. `datos-cache/` está en `.gitignore`: no se versiona. |
-| Actas del equipo objetivo | `Ffrm:ExtraerActasEquipoObjetivo` | `true` | Si se descargan y parsean las actas de los partidos jugados del Vedruna. |
+| Equipo objetivo | `SoloFutSal:NombreEquipoObjetivo` | `C.D. Vedruna F.S.` | Nombre tal como aparece en SoloFutSal; es el equipo que centran la portada, el calendario y las novedades. |
+| Ritmo SoloFutSal | `SoloFutSal:SegundosEntrePeticiones`, `SoloFutSal:HorasCacheHtml`, `SoloFutSal:DirectorioCache` | `5`, `6`, `datos-cache` | La pausa nunca baja de 5 s (su Crawl-delay). Caché en `datos-cache/html-solofutsal/`; al publicar, directorio persistente y escribible. |
+| Intervalo de actualización automática | `Actualizacion:IntervaloHoras` | `6` | Horas entre extracciones automáticas (`Actualizacion:ExtraccionAutomatica` en `true`). No bajarlo sin necesidad: cada extracción son tres peticiones a SoloFutSal. |
+| Clave de actualización manual | `Actualizacion:ClaveActualizacionManual` | vacía | La que pide el botón de actualizar. Si está vacía, la actualización manual queda desactivada. Poner una propia, no compartirla y no subirla a ningún repositorio; mejor por variable de entorno (`Actualizacion__ClaveActualizacionManual`) que en el `appsettings.json` versionado. |
 
 Ejemplo orientativo:
 
@@ -128,66 +180,36 @@ Ejemplo orientativo:
     "UrlBaseCompeticion": "https://salacanario.es/murcia-primera-preferente-autonomica",
     "IdClub": 4673,
     "SlugClub": "cd-vedruna-fs",
+    "NombreEquipoObjetivo": "C.D. Vedruna F.S.",
     "SegundosEntrePeticiones": 5,
     "HorasCacheHtml": 6,
     "DirectorioCache": "datos-cache"
   },
-  "Ffrm": {
-    "CodTemporada": 22,
-    "CodCompeticion": 24032662,
-    "CodGrupo": 24032663,
-    "CodigoEquipo": 24091938,
-    "NombreEquipoObjetivo": "C.D. Vedruna F.S.",
-    "JornadaInicial": 13,
-    "TotalJornadas": 30,
-    "SegundosEntrePeticiones": 3,
-    "HorasCacheHtml": 6,
-    "DirectorioCache": "datos-cache",
-    "ExtraerActasEquipoObjetivo": true
-  },
   "Actualizacion": {
     "IntervaloHoras": 6,
     "ExtraccionAutomatica": true,
-    "ClaveActualizacionManual": "[COMPLETAR: clave local]"
+    "ClaveActualizacionManual": "[COMPLETAR: clave propia, mejor por variable de entorno]"
   }
 }
 ```
 
-### Sanciones: pendiente de confirmar el formulario
-
-La consulta de sanciones de la FFRM funciona con un formulario POST y
-**aún están pendientes de confirmar los nombres exactos de sus campos**
-(no se consultó ffrm.es al construir el proyecto). Mientras
-`Ffrm:CamposFormularioSanciones` esté vacío, las sanciones **no se
-consultan** —no se inventan campos— y la extracción deja un aviso
-explicándolo; el resto de secciones funciona igual. Cuando Manuel
-confirme los campos desde su navegador, se rellenan en esa clave (en los
-valores se pueden usar los marcadores `{temporada}`, `{competicion}`,
-`{grupo}`, `{jornada}` y `{equipo}`) y se añade un fixture con la
-estructura real de la tabla de sanciones.
-
 ## Cómo cambiar de temporada
 
-Los códigos y rutas pueden cambiar cada temporada; los de 2026-27 no
-sirven necesariamente para la siguiente. Para redescubrirlos:
+Las rutas e identificadores de SoloFutSal pueden cambiar cada
+temporada; los de 2026-27 no sirven necesariamente para la siguiente.
+Para redescubrirlos:
 
 1. En SoloFutSal, localizar la competición de la nueva temporada y la
    ficha del C.D. Vedruna F.S.; copiar la URL de la competición y el
    identificador y slug del club (`/clubs/<id>-<slug>`) a la sección
-   `SoloFutSal`.
-2. Entrar manualmente en la web de la FFRM y navegar hasta la Preferente
-   Autonómica de fútbol sala de la nueva temporada, su grupo y la ficha
-   del C.D. Vedruna F.S.
-3. Copiar de las URL (o de los formularios) los nuevos valores de
-   temporada, competición, grupo y equipo: son los parámetros tipo
-   `CodTemporada`, `CodCompeticion`, `CodGrupo` y `CodigoEquipo`.
-4. Actualizar esos cuatro códigos en la sección `Ffrm` de
-   `src/VedrunaFS.Web/appsettings.json`, y poner `Ffrm:JornadaInicial`
-   a `1` (o a la jornada en curso) y `Ffrm:TotalJornadas` al total de
-   la nueva liga.
-5. Con la web parada, borrar el contenido de `datos-cache/` para no
-   mezclar datos de la temporada anterior.
-6. Arrancar de nuevo y comprobar que la jornada, la clasificación y el
+   `SoloFutSal` de `src/VedrunaFS.Web/appsettings.json` (o a las
+   variables de entorno equivalentes).
+2. Comprobar que `SoloFutSal:NombreEquipoObjetivo` sigue coincidiendo
+   con el nombre del equipo tal como aparece en la nueva temporada.
+3. Con la web parada, borrar el contenido del directorio de caché
+   (`datos-cache/` o el volumen) para no mezclar datos de la temporada
+   anterior.
+4. Arrancar de nuevo y comprobar que la jornada, la clasificación y el
    calendario corresponden a la nueva temporada antes de fiarse de las
    novedades (la primera extracción genera solo una novedad resumen).
 
@@ -195,59 +217,24 @@ sirven necesariamente para la siguiente. Para redescubrirlos:
 
 ```text
 VedrunaFS.slnx
+Dockerfile               Contenedor para publicar (SDK .NET 10 + ASP.NET Core).
 src/
   VedrunaFS.Core/        Modelos y lógica pura: DatosCompeticion, Partido,
-                         ClasificacionEquipo, Goleador, Sancion, Jugador,
-                         EquipoDetalle, ActaPartido (GolActa, TarjetaActa),
-                         Novedad, DetectorNovedades y
+                         ClasificacionEquipo, Novedad, DetectorNovedades y
                          CalculadoraClasificacion.
-  VedrunaFS.Extractor/   Clientes HTTP educados con caché y parsers del
+  VedrunaFS.Extractor/   Cliente HTTP educado con caché y parsers del
                          HTML de SoloFutSal (clasificación, calendario y
-                         club) y de la FFRM (goleadores, sanciones,
-                         plantilla y actas), almacenamiento JSON y
-                         servicio de extracción mixta.
-  VedrunaFS.Web/         Razor Pages en el puerto 5100, actualización
-                         automática cada 6 h (configurable) y botón
-                         manual con clave.
+                         club), almacenamiento JSON y servicio de
+                         extracción.
+  VedrunaFS.Web/         Razor Pages (puerto 5100 en local), actualización
+                         automática cada 6 h (configurable), botón
+                         manual con clave y sonda /salud.
 tests/
-  VedrunaFS.Tests/       Pruebas xUnit de cada parser, del detector de
-                         novedades y de CompletarGoles, con fixtures
-                         HTML propios en Fixtures/. Sin red.
+  VedrunaFS.Tests/       Pruebas xUnit de los parsers de SoloFutSal, del
+                         detector de novedades y de CompletarGoles, con
+                         fixtures HTML propios en Fixtures/. Sin red.
 .github/workflows/       CI: compila y prueba en windows-latest con
                          .NET 10. Sin extracción en vivo.
-datos-cache/             Caché local de datos extraídos (no versionada).
+datos-cache/             Caché local de datos extraídos (no versionada;
+                         al publicar, volumen o directorio persistente).
 ```
-
-## Borrador de correo a la FFRM pidiendo permiso
-
-Borrador formal breve, para enviar solo si se quiere publicar la web o
-darle un uso más allá del privado. Completar los huecos `[COMPLETAR]`
-antes de enviarlo.
-
-> **Asunto:** Solicitud de autorización para el uso de datos de
-> competición de fútbol sala
->
-> Estimados señores de la Federación de Fútbol de la Región de Murcia:
->
-> Me dirijo a ustedes para solicitar autorización expresa para utilizar
-> datos públicos de competición de su página web (resultados,
-> clasificación, goleadores, sanciones, calendarios y actas de la
-> Preferente Autonómica de fútbol sala), con el fin de
-> [COMPLETAR: finalidad exacta, p. ej. «publicar una página web de
-> seguimiento del C.D. Vedruna F.S.»].
->
-> El acceso sería automatizado pero muy limitado: [COMPLETAR: frecuencia
-> prevista, p. ej. «una actualización cada seis horas, con caché local y
-> pausas entre peticiones»], sin eludir ninguna medida técnica y
-> citando en todo momento a la FFRM como fuente de los datos. Me
-> comprometo a cesar el uso de inmediato si así lo requieren y a
-> ajustarme a las condiciones que establezcan.
->
-> Quedo a su disposición para ampliar la información que necesiten.
->
-> Atentamente,
->
-> [COMPLETAR: nombre y apellidos]
-> [COMPLETAR: localidad]
-> [COMPLETAR: teléfono]
-> [COMPLETAR: correo electrónico]

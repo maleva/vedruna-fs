@@ -1,0 +1,17 @@
+# Fuera del contexto de compilación de Docker: resultados de compilación,
+# caché de datos extraídos, secretos locales y control de versiones.
+**/bin/
+**/obj/
+datos-cache/
+**/datos-cache/
+appsettings.Local.json
+**/appsettings.Local.json
+.env
+*.pfx
+.git/
+.github/
+tests/
+TestResults/
+.vs/
+.idea/
+.vscode/

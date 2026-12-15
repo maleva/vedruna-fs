@@ -15,8 +15,8 @@ TestResults/
 .idea/
 .vscode/
 
-# Caché local de datos extraídos (no versionar: son datos de la FFRM
-# descargados en el equipo de Manuel, no código fuente)
+# Caché local de datos extraídos de SoloFutSal (no versionar: son datos
+# descargados, no código fuente)
 datos-cache/
 **/datos-cache/
 
