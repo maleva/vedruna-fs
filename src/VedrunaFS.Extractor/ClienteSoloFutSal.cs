@@ -21,7 +21,7 @@ public sealed record HtmlSoloFutSal(string Html, bool DesdeCache, bool EsCopiaCa
 /// <summary>
 /// Cliente HTTP educado para SoloFutSal (salacanario.es): respeta el
 /// <c>Crawl-delay: 5</c> de su <c>robots.txt</c> como mínimo, se identifica
-/// con un User-Agent propio de uso privado, reintenta con espera creciente
+/// con un User-Agent propio e identificable, reintenta con espera creciente
 /// ante errores transitorios (408/429/5xx y fallos de red) y guarda el HTML
 /// en una caché en disco por hash de URL. Si la red falla y existe una
 /// copia caducada en caché, la devuelve marcada como caducada antes que

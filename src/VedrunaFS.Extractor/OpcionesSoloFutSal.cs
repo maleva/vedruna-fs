@@ -1,16 +1,18 @@
 namespace VedrunaFS.Extractor;
 
 /// <summary>
-/// Configuración del extractor de SoloFutSal (salacanario.es), fuente de
-/// resultados, calendario y clasificación en el reparto mixto de fuentes.
-/// Es un POCO pensado para enlazarse desde configuración (appsettings).
+/// Configuración del extractor de SoloFutSal (salacanario.es), única
+/// fuente de la web: resultados, calendario, clasificación y ficha del
+/// club. Es un POCO pensado para enlazarse desde configuración
+/// (appsettings o variables de entorno).
 /// </summary>
 /// <remarks>
 /// SoloFutSal permite en sus condiciones que clubes y jugadores usen su
-/// contenido en su página web citando siempre la fuente, y su
+/// contenido en su página web citando siempre la fuente —la web cita
+/// «Datos de SoloFutSal (salacanario.es)» en cada sección—, y su
 /// <c>robots.txt</c> permite el rastreo general con
 /// <c>Crawl-delay: 5</c>. Por eso el cliente se identifica con un
-/// User-Agent propio de uso privado (nunca como uno de los rastreadores
+/// User-Agent propio (nunca como uno de los rastreadores
 /// de IA que SoloFutSal bloquea por nombre), respeta como mínimo cinco
 /// segundos entre peticiones reales y cachea el HTML en disco.
 ///
@@ -35,6 +37,13 @@ public class OpcionesSoloFutSal
     public string SlugClub { get; set; } = "cd-vedruna-fs";
 
     /// <summary>
+    /// Nombre del equipo objetivo tal como aparece en SoloFutSal. Es el
+    /// equipo que centran la portada, el calendario y las novedades de
+    /// cambio de posición.
+    /// </summary>
+    public string NombreEquipoObjetivo { get; set; } = "C.D. Vedruna F.S.";
+
+    /// <summary>
     /// Segundos mínimos entre dos peticiones reales a SoloFutSal. El valor
     /// por defecto es el <c>Crawl-delay: 5</c> de su <c>robots.txt</c> y el
     /// cliente nunca baja de cinco segundos aunque se configure menos.
@@ -44,16 +53,20 @@ public class OpcionesSoloFutSal
     /// <summary>Horas que se considera fresca una página guardada en la caché HTML.</summary>
     public int HorasCacheHtml { get; set; } = 6;
 
-    /// <summary>Directorio de la caché HTML de SoloFutSal (relativo o absoluto).</summary>
+    /// <summary>
+    /// Directorio de la caché HTML de SoloFutSal y del JSON de datos
+    /// (relativo o absoluto). Al publicar debe ser un directorio
+    /// persistente y escribible por la aplicación.
+    /// </summary>
     public string DirectorioCache { get; set; } = "datos-cache";
 
     /// <summary>
-    /// User-Agent identificable de uso privado que se envía en cada
-    /// petición. Debe seguir siendo propio: SoloFutSal bloquea por nombre
-    /// a varios rastreadores de IA y no hay que disfrazarse de ninguno.
+    /// User-Agent identificable que se envía en cada petición. Debe
+    /// seguir siendo propio: SoloFutSal bloquea por nombre a varios
+    /// rastreadores de IA y no hay que disfrazarse de ninguno.
     /// </summary>
     public string UserAgent { get; set; } =
-        "VedrunaFS/1.0 (uso privado; seguimiento del C.D. Vedruna F.S.; " +
+        "VedrunaFS/1.0 (web de seguimiento del C.D. Vedruna F.S.; " +
         "fuente SoloFutSal citada; peticiones espaciadas 5s y con caché)";
 
     /// <summary>URL de la competición sin barra final, para componer rutas.</summary>

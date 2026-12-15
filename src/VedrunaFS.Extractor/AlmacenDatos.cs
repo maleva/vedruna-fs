@@ -10,7 +10,7 @@ namespace VedrunaFS.Extractor;
 /// </summary>
 public class AlmacenDatos
 {
-    private readonly OpcionesFfrm _opciones;
+    private readonly OpcionesSoloFutSal _opciones;
 
     /// <summary>Opciones de serialización: legible y tolerante a mayúsculas al leer.</summary>
     private static readonly JsonSerializerOptions OpcionesJson = new()
@@ -21,7 +21,7 @@ public class AlmacenDatos
 
     /// <summary>Crea el almacén con las opciones del extractor.</summary>
     /// <param name="opciones">Configuración (de ella se usa el directorio de caché).</param>
-    public AlmacenDatos(OpcionesFfrm opciones)
+    public AlmacenDatos(OpcionesSoloFutSal opciones)
     {
         _opciones = opciones ?? throw new ArgumentNullException(nameof(opciones));
     }

@@ -8,9 +8,9 @@ namespace VedrunaFS.Extractor;
 
 /// <summary>
 /// Datos de la ficha de un club en SoloFutSal: identidad, situación en la
-/// tabla si la página la resume y su calendario de partidos. La plantilla
-/// no viene de aquí (SoloFutSal no la publica útil): sigue viniendo de la
-/// FFRM en el reparto mixto de fuentes.
+/// tabla si la página la resume y su calendario de partidos. SoloFutSal no
+/// publica plantilla, goleadores ni sanciones útiles, y la web no los
+/// muestra: su única fuente es SoloFutSal.
 /// </summary>
 public class DatosClubSoloFutSal
 {
@@ -41,12 +41,11 @@ public class DatosClubSoloFutSal
 /// habituales de SoloFutSal (PJ, Pts, G/E/P, GF/GC…).
 /// </summary>
 /// <remarks>
-/// En el reparto mixto, SoloFutSal aporta resultados, calendario y
-/// clasificación citando la fuente; goleadores, sanciones, plantilla y
-/// actas siguen viniendo de ffrm.es. Por eso estos parsers no rellenan
-/// <see cref="Partido.CodActa"/> ni <see cref="Partido.UrlActa"/> con los
-/// enlaces de acta de SoloFutSal (solo traen el marcador): el acta oficial
-/// la enlaza después la extracción de la FFRM.
+/// SoloFutSal es la única fuente de la web y se cita como tal en cada
+/// sección. Sus enlaces de acta/previa solo se usan como pista para
+/// localizar partidos en el respaldo sin tablas; no se extrae ningún
+/// dato de actas, goleadores, sanciones ni plantilla, que esta fuente
+/// no publica.
 /// </remarks>
 public static partial class ParsersSoloFutSal
 {
@@ -87,9 +86,6 @@ public static partial class ParsersSoloFutSal
                 Perdidos = EnteroCelda(fila, columnas, "perdidos") ?? 0,
                 GolesFavor = EnteroCelda(fila, columnas, "golesFavor"),
                 GolesContra = EnteroCelda(fila, columnas, "golesContra"),
-                // SoloFutSal no publica puntos de sanción: quedan a 0 y la
-                // sanción propiamente dicha viene de la FFRM.
-                PuntosSancion = EnteroCelda(fila, columnas, "puntosSancion") ?? 0,
                 Racha = RachaCelda(fila, columnas),
             });
         }
@@ -279,8 +275,6 @@ public static partial class ParsersSoloFutSal
         return new Partido
         {
             Jornada = EnteroCelda(fila, columnas, "jornada") ?? jornadaContexto,
-            // Sin CodActa ni UrlActa de SoloFutSal: el acta oficial es de
-            // la FFRM y se enlaza en la extracción mixta.
             Local = local,
             Visitante = visitante,
             GolesLocal = golesLocal,
@@ -469,7 +463,6 @@ public static partial class ParsersSoloFutSal
         ("golesVisitante", new[] { "goles visitante", "gv" }),
         ("golesFavor", new[] { "goles favor", "goles a favor", "gf", "favor" }),
         ("golesContra", new[] { "goles contra", "goles en contra", "gc", "contra" }),
-        ("puntosSancion", new[] { "puntos sancion", "ptos sancion", "pts sancion", "sancion puntos" }),
         ("posicion", new[] { "posicion", "pos", "puesto", "#" }),
         ("local", new[] { "local", "equipo local", "casa" }),
         ("visitante", new[] { "visitante", "equipo visitante", "fuera" }),
