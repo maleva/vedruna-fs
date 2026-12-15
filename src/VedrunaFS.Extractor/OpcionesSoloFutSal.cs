@@ -80,11 +80,17 @@ public class OpcionesSoloFutSal
     /// <summary>
     /// User-Agent identificable que se envía en cada petición. Debe
     /// seguir siendo propio: SoloFutSal bloquea por nombre a varios
-    /// rastreadores de IA y no hay que disfrazarse de ninguno.
+    /// rastreadores de IA y no hay que disfrazarse de ninguno. Solo puede
+    /// contener caracteres ASCII: las cabeceras HTTP no admiten tildes y
+    /// un solo carácter no ASCII (p. ej. la «é» de «caché») hace que
+    /// <see cref="HttpClient"/> rechace la petición antes de enviarla
+    /// («Request headers must contain only ASCII characters»), que fue lo
+    /// que dejó la extracción vacía en GitHub Actions. El cliente sanea
+    /// igualmente cualquier valor configurado, por si acaso.
     /// </summary>
     public string UserAgent { get; set; } =
         "VedrunaFS/1.0 (web de seguimiento del C.D. Vedruna F.S.; " +
-        "fuente SoloFutSal citada; peticiones espaciadas 5s y con caché)";
+        "fuente SoloFutSal citada; peticiones espaciadas 5s y con cache)";
 
     /// <summary>URL de la competición sin barra final, para componer rutas.</summary>
     private string Base => UrlBaseCompeticion.TrimEnd('/');

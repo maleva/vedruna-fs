@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
@@ -56,6 +57,13 @@ public class ClienteSoloFutSal
 
     private readonly HttpClient _http;
     private readonly OpcionesSoloFutSal _opciones;
+
+    /// <summary>
+    /// Cabeceras ya avisadas por contener caracteres no ASCII, para no
+    /// repetir el mismo aviso en cada petición y cada reintento.
+    /// </summary>
+    private readonly HashSet<string> _cabecerasNoAsciiAvisadas =
+        new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Serializa las peticiones reales para poder espaciarlas.</summary>
     private readonly SemaphoreSlim _semaforo = new(1, 1);
@@ -150,7 +158,12 @@ public class ClienteSoloFutSal
         }
     }
 
-    /// <summary>User-Agent a enviar: el configurado salvo que nombre a un agente bloqueado.</summary>
+    /// <summary>
+    /// User-Agent a enviar: el configurado salvo que nombre a un agente
+    /// bloqueado, y siempre saneado a ASCII (ver
+    /// <see cref="SanearValorCabecera"/>). Si al sanearlo no quedara nada
+    /// aprovechable, se usa el propio por defecto.
+    /// </summary>
     private string UserAgentSeguro()
     {
         var configurado = _opciones.UserAgent;
@@ -161,16 +174,86 @@ public class ClienteSoloFutSal
             return new OpcionesSoloFutSal().UserAgent;
         }
 
-        return configurado;
+        var saneado = SanearValorCabecera("User-Agent", configurado);
+        return string.IsNullOrWhiteSpace(saneado)
+            ? new OpcionesSoloFutSal().UserAgent
+            : saneado;
     }
 
     /// <summary>Crea una petición nueva (las peticiones no se pueden reenviar) ya identificada.</summary>
     private HttpRequestMessage CrearPeticion(string url)
     {
         var peticion = new HttpRequestMessage(HttpMethod.Get, url);
-        peticion.Headers.TryAddWithoutValidation("User-Agent", UserAgentSeguro());
-        peticion.Headers.TryAddWithoutValidation("Accept", "text/html");
+        AnadirCabeceraAscii(peticion, "User-Agent", UserAgentSeguro());
+        AnadirCabeceraAscii(peticion, "Accept", "text/html");
         return peticion;
+    }
+
+    /// <summary>
+    /// Añade una cabecera saneando antes su valor a ASCII. Es la guarda
+    /// contra el fallo que dejó la extracción vacía en GitHub Actions:
+    /// el User-Agent llevaba «caché» y <see cref="HttpClient"/> rechazaba
+    /// las tres peticiones antes de enviarlas con «Request headers must
+    /// contain only ASCII characters». Ninguna cabecera que ponga este
+    /// cliente debe poder tumbar así la extracción entera.
+    /// </summary>
+    private void AnadirCabeceraAscii(
+        HttpRequestMessage peticion, string nombre, string valor)
+    {
+        var saneado = SanearValorCabecera(nombre, valor);
+        if (string.IsNullOrWhiteSpace(saneado))
+        {
+            Registrar(
+                $"[SoloFutSal] Aviso: la cabecera {nombre} quedó vacía al " +
+                "sanearla a ASCII y no se envía.");
+            return;
+        }
+
+        peticion.Headers.TryAddWithoutValidation(nombre, saneado);
+    }
+
+    /// <summary>
+    /// Deja un valor de cabecera en ASCII imprimible: quita las tildes y
+    /// demás marcas diacríticas (é → e, ñ → n) y descarta cualquier otro
+    /// carácter no ASCII o de control (incluidos CR/LF). Si ha tenido que
+    /// tocar algo, lo avisa una sola vez por cabecera en
+    /// <see cref="Registro"/> en vez de fallar todas las peticiones.
+    /// </summary>
+    private string SanearValorCabecera(string nombre, string valor)
+    {
+        if (valor.All(c => c is >= ' ' and <= '~'))
+        {
+            return valor;
+        }
+
+        var constructor = new StringBuilder(valor.Length);
+        foreach (var c in valor.Normalize(NormalizationForm.FormD))
+        {
+            if (CharUnicodeInfo.GetUnicodeCategory(c)
+                == UnicodeCategory.NonSpacingMark)
+            {
+                // La tilde o diéresis separada de su letra: fuera, la
+                // letra base (ASCII) ya se ha quedado.
+                continue;
+            }
+
+            if (c is >= ' ' and <= '~')
+            {
+                constructor.Append(c);
+            }
+        }
+
+        var saneado = constructor.ToString().Trim();
+        if (_cabecerasNoAsciiAvisadas.Add(nombre))
+        {
+            Registrar(
+                $"[SoloFutSal] Aviso: la cabecera {nombre} contenía " +
+                "caracteres no ASCII y se ha saneado a " +
+                $"«{saneado}»; las cabeceras HTTP solo admiten ASCII. " +
+                "Conviene corregir el valor en la configuración.");
+        }
+
+        return saneado;
     }
 
     /// <summary>
