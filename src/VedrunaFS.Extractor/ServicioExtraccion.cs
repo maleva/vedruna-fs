@@ -120,8 +120,6 @@ public class ServicioExtraccion
                 $"No se pudo extraer el calendario de SoloFutSal y no había copia en caché: {ex.Message}");
         }
 
-        datos.JornadaActual = DeterminarJornadaActual(datos.Partidos);
-
         // 2) Clasificación.
         try
         {
@@ -198,6 +196,15 @@ public class ServicioExtraccion
                 .ToList();
         }
 
+        // La jornada actual se determina al final, con el calendario
+        // general y el del equipo: si uno de los dos perdió los números
+        // de jornada al parsear, el otro aún puede dar la buena. Antes
+        // se calculaba solo desde el general y, con todos los partidos
+        // en jornada 0, caía al 1 por defecto aunque la competición
+        // fuera por la 13.
+        datos.JornadaActual = DeterminarJornadaActual(
+            datos.Partidos.Concat(datos.CalendarioEquipo));
+
         datos.ActualizadoEl = DateTimeOffset.UtcNow;
         Registrar(
             $"[Extracción] Terminada: {datos.Partidos.Count} partidos, " +
@@ -239,9 +246,10 @@ public class ServicioExtraccion
     /// Jornada actual según el calendario de SoloFutSal: la última con
     /// algún resultado. Si aún no se ha jugado nada (principio de
     /// temporada), la primera jornada con partidos pendientes; sin
-    /// calendario, la 1.
+    /// calendario o sin números de jornada, la 1.
     /// </summary>
-    private static int DeterminarJornadaActual(List<Partido> partidos)
+    /// <param name="partidos">Partidos a considerar (calendario general y/o del equipo).</param>
+    public static int DeterminarJornadaActual(IEnumerable<Partido> partidos)
     {
         var ultimaJugada = partidos
             .Where(p => p.Jugado && p.Jornada >= 1)

@@ -180,6 +180,18 @@ public static partial class ParsersSoloFutSal
                 var (columnas, filas) = LeerTabla(tabla);
                 foreach (var fila in filas)
                 {
+                    // Fila de sección dentro de una tabla única («Jornada
+                    // 13» a todo ancho) o fila que anuncia su jornada en
+                    // una celda/atributo: manda para esta fila y las
+                    // siguientes de la tabla. Sin esto, si el encabezado
+                    // no es un h1-h6, todos los partidos salían con
+                    // jornada 0 (así se publicó la primera vez).
+                    var jornadaFila = JornadaEnFila(fila);
+                    if (jornadaFila > 0)
+                    {
+                        jornadaContexto = jornadaFila;
+                    }
+
                     var partido = PartidoDesdeFila(fila, columnas, jornadaContexto, urlFuente);
                     if (partido is not null && vistos.Add(ClavePartido(partido)))
                     {
@@ -199,6 +211,8 @@ public static partial class ParsersSoloFutSal
                 }
             }
         }
+
+        InferirJornadasSiFaltan(resultado);
 
         return resultado
             .OrderBy(p => p.Jornada)
@@ -257,9 +271,10 @@ public static partial class ParsersSoloFutSal
         golesLocal ??= EnteroCelda(fila, columnas, "golesLocal");
         golesVisitante ??= EnteroCelda(fila, columnas, "golesVisitante");
 
-        var fecha = ParsearFecha(
-            TextoCelda(fila, columnas, "fecha"),
-            TextoCelda(fila, columnas, "hora"));
+        var fecha = FechaEnAtributos(fila)
+            ?? ParsearFecha(
+                TextoCelda(fila, columnas, "fecha"),
+                TextoCelda(fila, columnas, "hora"));
         if (fecha is null)
         {
             foreach (var celda in fila)
@@ -274,7 +289,10 @@ public static partial class ParsersSoloFutSal
 
         return new Partido
         {
-            Jornada = EnteroCelda(fila, columnas, "jornada") ?? jornadaContexto,
+            Jornada = EnteroCelda(fila, columnas, "jornada") is { } jornadaColumna
+                && jornadaColumna >= 1
+                    ? jornadaColumna
+                    : Math.Max(JornadaEnFila(fila), jornadaContexto),
             Local = local,
             Visitante = visitante,
             GolesLocal = golesLocal,
@@ -329,9 +347,17 @@ public static partial class ParsersSoloFutSal
 
             var texto = Limpiar(contenedor.InnerText) ?? string.Empty;
             var (golesLocal, golesVisitante) = ParsearMarcadorEnTexto(texto);
+            var jornada = JornadaDeContexto(contenedor);
+            if (jornada == 0)
+            {
+                // La tarjeta del partido puede anunciar «Jornada 13» en
+                // su propio texto sin encabezado ni atributo.
+                jornada = JornadaEnTexto(texto);
+            }
+
             yield return new Partido
             {
-                Jornada = JornadaDeContexto(contenedor),
+                Jornada = jornada,
                 Local = local,
                 Visitante = visitante,
                 GolesLocal = golesLocal,
@@ -343,21 +369,64 @@ public static partial class ParsersSoloFutSal
     }
 
     /// <summary>
-    /// Jornada que anuncia el contexto de un nodo: su propio id/clase, el
-    /// de un ancestro o el encabezado/ancla «Jornada N» más cercano por
-    /// encima. <c>0</c> si no consta.
+    /// Jornada que anuncia el contexto de un nodo: atributos suyos o de
+    /// un ancestro (<c>data-jornada</c>, id/clase «jornada-13»…), el
+    /// <c>caption</c> de la tabla, un encabezado hermano anterior —sea
+    /// h1-h6 o un <c>div</c>/<c>span</c> de tarjeta, que es como lo
+    /// publica SoloFutSal— o el encabezado h1-h6 más cercano por encima.
+    /// <c>0</c> si no consta.
     /// </summary>
+    /// <remarks>
+    /// La primera publicación salió con todos los partidos en jornada 0
+    /// porque solo se miraban encabezados h1-h6 y el id/clase de los
+    /// ancestros con el formato «jornada 13»/«jornada_13»: ni el
+    /// encabezado de tarjeta ni un id con guión («jornada-13») se
+    /// reconocían, y la jornada actual caía al valor por defecto 1.
+    /// </remarks>
     private static int JornadaDeContexto(HtmlNode nodo)
     {
         for (var actual = nodo; actual is not null; actual = actual.ParentNode)
         {
-            var jornada = JornadaEnTexto(
-                $"{actual.GetAttributeValue("id", string.Empty)} " +
-                $"{actual.GetAttributeValue("class", string.Empty)}");
+            var jornada = JornadaEnAtributos(actual);
             if (jornada > 0)
             {
                 return jornada;
             }
+        }
+
+        // <caption>Jornada 13</caption> dentro de la propia tabla.
+        var caption = nodo.SelectSingleNode("./caption");
+        var desdeCaption = JornadaEnTexto(caption?.InnerText);
+        if (desdeCaption > 0)
+        {
+            return desdeCaption;
+        }
+
+        // Encabezado hermano anterior, subiendo unos niveles: la
+        // estructura típica es «tarjeta > cabecera + tabla» o
+        // «sección > cabecera + div > tabla». No se mira más lejos para
+        // no recoger el selector de jornadas de la página (que lista
+        // todas) ni la sección anterior.
+        var nivel = nodo;
+        for (var profundidad = 0; profundidad < 5 && nivel is not null; profundidad++)
+        {
+            for (var hermano = nivel.PreviousSibling;
+                 hermano is not null;
+                 hermano = hermano.PreviousSibling)
+            {
+                if (hermano.NodeType != HtmlNodeType.Element)
+                {
+                    continue;
+                }
+
+                var jornada = JornadaEnEncabezado(hermano);
+                if (jornada > 0)
+                {
+                    return jornada;
+                }
+            }
+
+            nivel = nivel.ParentNode;
         }
 
         var encabezado = nodo.SelectSingleNode(
@@ -373,7 +442,136 @@ public static partial class ParsersSoloFutSal
         return JornadaEnTexto(ancla?.GetAttributeValue("id", string.Empty));
     }
 
-    /// <summary>Número tras «jornada» en un texto o ancla («jornada-23713» no vale: es un id).</summary>
+    /// <summary>
+    /// Jornada en los atributos de un nodo: <c>data-jornada</c> y
+    /// variantes numéricas, o id/clase/aria-label/title con el texto
+    /// «jornada N» en cualquiera de sus formatos.
+    /// </summary>
+    private static int JornadaEnAtributos(HtmlNode nodo)
+    {
+        foreach (var atributo in new[]
+                 { "data-jornada", "data-jor", "data-round", "data-numero-jornada" })
+        {
+            var valor = nodo.GetAttributeValue(atributo, string.Empty);
+            if (int.TryParse(valor, out var jornada) && jornada is >= 1 and <= 99)
+            {
+                return jornada;
+            }
+
+            var enTexto = JornadaEnTexto(valor);
+            if (enTexto > 0)
+            {
+                return enTexto;
+            }
+        }
+
+        return JornadaEnTexto(
+            $"{nodo.GetAttributeValue("id", string.Empty)} " +
+            $"{nodo.GetAttributeValue("class", string.Empty)} " +
+            $"{nodo.GetAttributeValue("aria-label", string.Empty)} " +
+            $"{nodo.GetAttributeValue("title", string.Empty)}");
+    }
+
+    /// <summary>
+    /// Jornada anunciada por un nodo hermano que hace de encabezado: sus
+    /// atributos, su texto si es corto («Jornada 13», «14ª Jornada»…) o
+    /// un descendiente encabezado con texto corto. Un contenedor con
+    /// tabla dentro es la sección anterior, no un encabezado: se ignora
+    /// para no heredar su jornada.
+    /// </summary>
+    private static int JornadaEnEncabezado(HtmlNode nodo)
+    {
+        var enAtributos = JornadaEnAtributos(nodo);
+        if (enAtributos > 0)
+        {
+            return enAtributos;
+        }
+
+        if (nodo.Name.Equals("table", StringComparison.OrdinalIgnoreCase)
+            || nodo.SelectSingleNode(".//table") is not null)
+        {
+            return 0;
+        }
+
+        var texto = Limpiar(nodo.InnerText);
+        if (texto is { Length: <= 120 })
+        {
+            var jornada = JornadaEnTexto(texto);
+            if (jornada > 0)
+            {
+                return jornada;
+            }
+        }
+
+        var descendientes = nodo.SelectNodes(
+            ".//*[self::h1 or self::h2 or self::h3 or self::h4 or self::h5 or self::h6" +
+            " or self::div or self::span or self::p or self::strong or self::button" +
+            " or self::summary or self::legend or self::caption]");
+        if (descendientes is null)
+        {
+            return 0;
+        }
+
+        // El último encabezado corto antes de la tabla es el suyo.
+        for (var i = descendientes.Count - 1; i >= 0; i--)
+        {
+            var textoDescendiente = Limpiar(descendientes[i].InnerText);
+            if (textoDescendiente is { Length: <= 120 })
+            {
+                var jornada = JornadaEnTexto(textoDescendiente);
+                if (jornada > 0)
+                {
+                    return jornada;
+                }
+            }
+        }
+
+        return 0;
+    }
+
+    /// <summary>
+    /// Jornada anunciada en la propia fila: atributos del <c>tr</c> o una
+    /// celda corta con «Jornada N» (fila de sección o celda de jornada
+    /// sin cabecera reconocida).
+    /// </summary>
+    private static int JornadaEnFila(List<Celda> fila)
+    {
+        if (fila.Count == 0)
+        {
+            return 0;
+        }
+
+        var tr = fila[0].Nodo.ParentNode;
+        if (tr is not null)
+        {
+            var enAtributos = JornadaEnAtributos(tr);
+            if (enAtributos > 0)
+            {
+                return enAtributos;
+            }
+        }
+
+        foreach (var celda in fila)
+        {
+            if (celda.Texto is { Length: <= 60 })
+            {
+                var jornada = JornadaEnTexto(celda.Texto);
+                if (jornada > 0)
+                {
+                    return jornada;
+                }
+            }
+        }
+
+        return 0;
+    }
+
+    /// <summary>
+    /// Número de jornada en un texto o ancla: «Jornada 13», «jornada-13»,
+    /// «jornada_13», «Jornada nº 13» o «13ª Jornada». El id interno de
+    /// SoloFutSal («jornada-23713») no vale: una jornada de liga tiene
+    /// 1-2 cifras y el número no puede seguir con más dígitos.
+    /// </summary>
     private static int JornadaEnTexto(string? texto)
     {
         if (string.IsNullOrWhiteSpace(texto))
@@ -381,10 +579,123 @@ public static partial class ParsersSoloFutSal
             return 0;
         }
 
-        // «Jornada 13» o «jornada_13», pero no el id interno de SoloFutSal
-        // («jornada-23713»): un número de jornada de liga tiene 1-2 cifras.
-        var m = Regex.Match(texto, @"jornada[\s_]*(\d{1,2})(?!\d)", RegexOptions.IgnoreCase);
-        return m.Success && int.TryParse(m.Groups[1].Value, out var jornada) ? jornada : 0;
+        var m = Regex.Match(
+            texto,
+            @"jornada[\s_\-:.#]*(?:n[.º°ª]*\s*)?(\d{1,2})(?!\d)",
+            RegexOptions.IgnoreCase);
+        if (m.Success && int.TryParse(m.Groups[1].Value, out var jornada))
+        {
+            return jornada;
+        }
+
+        m = Regex.Match(
+            texto, @"(?<!\d)(\d{1,2})\s*[.º°ª]?\s*jornada\b", RegexOptions.IgnoreCase);
+        return m.Success && int.TryParse(m.Groups[1].Value, out jornada) ? jornada : 0;
+    }
+
+    /// <summary>
+    /// Red de seguridad: si la página no etiqueta la jornada de ningún
+    /// partido (ni encabezados, ni atributos, ni columna), se deduce por
+    /// bloques en el orden publicado. En el calendario general cada
+    /// bloque son los partidos de una jornada (equipos/2); en el
+    /// calendario de un club hay un equipo en todos los partidos y cada
+    /// partido es su jornada. El sentido (ascendente o descendente) se
+    /// deduce de dónde caen los partidos jugados. Solo se aplica si
+    /// falta en todos y hay más de una jornada: una página de una sola
+    /// jornada sin etiquetar se deja en 0 antes que inventar la 1.
+    /// </summary>
+    private static void InferirJornadasSiFaltan(List<Partido> partidos)
+    {
+        if (partidos.Count == 0 || partidos.Any(p => p.Jornada >= 1))
+        {
+            return;
+        }
+
+        var apariciones = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        foreach (var partido in partidos)
+        {
+            foreach (var equipo in new[] { partido.Local, partido.Visitante })
+            {
+                var clave = Normalizar(equipo);
+                apariciones[clave] = apariciones.GetValueOrDefault(clave) + 1;
+            }
+        }
+
+        int porJornada;
+        if (apariciones.Values.Any(n => n == partidos.Count))
+        {
+            // Un equipo juega en todos: es el calendario de un club.
+            porJornada = 1;
+        }
+        else if (apariciones.Count >= 4 && apariciones.Count % 2 == 0)
+        {
+            porJornada = apariciones.Count / 2;
+        }
+        else
+        {
+            return;
+        }
+
+        if (partidos.Count <= porJornada)
+        {
+            return;
+        }
+
+        var bloques = (partidos.Count + porJornada - 1) / porJornada;
+        var indicesJugados = partidos
+            .Select((p, i) => (p, i))
+            .Where(x => x.p.Jugado)
+            .Select(x => x.i)
+            .ToList();
+        var descendente = indicesJugados.Count > 0
+            && indicesJugados.Average() > partidos.Count / 2.0
+            && partidos[0].Jugado == false;
+
+        for (var i = 0; i < partidos.Count; i++)
+        {
+            var bloque = i / porJornada;
+            partidos[i].Jornada = descendente ? bloques - bloque : bloque + 1;
+        }
+    }
+
+    /// <summary>
+    /// Fecha en atributos de la fila: <c>&lt;time datetime="…"&gt;</c> o
+    /// <c>data-fecha</c>/<c>data-date</c> en la fila o sus celdas, en
+    /// formato ISO. <c>null</c> si no consta.
+    /// </summary>
+    private static DateTime? FechaEnAtributos(List<Celda> fila)
+    {
+        var nodos = new List<HtmlNode>();
+        if (fila.Count > 0 && fila[0].Nodo.ParentNode is { } tr)
+        {
+            nodos.Add(tr);
+        }
+
+        foreach (var celda in fila)
+        {
+            nodos.Add(celda.Nodo);
+            var tiempos = celda.Nodo.SelectNodes(".//time[@datetime]");
+            if (tiempos is not null)
+            {
+                nodos.AddRange(tiempos);
+            }
+        }
+
+        foreach (var nodo in nodos)
+        {
+            foreach (var atributo in new[] { "datetime", "data-fecha", "data-date" })
+            {
+                var valor = nodo.GetAttributeValue(atributo, string.Empty);
+                if (DateTime.TryParse(
+                        valor, CultureInfo.InvariantCulture,
+                        DateTimeStyles.AllowWhiteSpaces, out var fecha))
+                {
+                    return fecha;
+                }
+            }
+        }
+
+        return null;
     }
 
     // ------------------------------------------------------------------
@@ -961,7 +1272,7 @@ public static partial class ParsersSoloFutSal
 
     /// <summary>
     /// Fecha de partido en los formatos de SoloFutSal: «11/12/2026»,
-    /// «11-12-2026», «2026-12-11» o «11 dic 2026», con hora «21:30» o
+    /// «11-12-2026», «11/12/26», «2026-12-11» o «11 dic 2026», con hora «21:30» o
     /// «21:30h» en la misma celda o en una de hora aparte. Los partidos
     /// lejanos pueden venir a las 00:00 sin hora confirmada: se conserva
     /// la fecha a medianoche, como hacía la extracción anterior.
@@ -975,7 +1286,7 @@ public static partial class ParsersSoloFutSal
 
         int dia, mes, ano;
         var numerica = Regex.Match(
-            textoFecha, @"(?<dia>\d{1,2})[/-](?<mes>\d{1,2})[/-](?<ano>\d{4})");
+            textoFecha, @"(?<dia>\d{1,2})[/\-.](?<mes>\d{1,2})[/\-.](?<ano>\d{4}|\d{2})(?!\d)");
         var iso = Regex.Match(
             textoFecha, @"(?<ano>\d{4})-(?<mes>\d{1,2})-(?<dia>\d{1,2})");
         var escrita = Regex.Match(
@@ -987,6 +1298,11 @@ public static partial class ParsersSoloFutSal
             dia = int.Parse(numerica.Groups["dia"].Value);
             mes = int.Parse(numerica.Groups["mes"].Value);
             ano = int.Parse(numerica.Groups["ano"].Value);
+            if (ano < 100)
+            {
+                // «11/12/26» es 2026, no el año 26.
+                ano += 2000;
+            }
         }
         else if (iso.Success)
         {
