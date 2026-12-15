@@ -210,11 +210,8 @@ static async Task<DatosCompeticion> DesdeFixturesAsync(
             .OrderBy(p => p.Jornada)
             .ToList();
 
-    datos.JornadaActual = datos.Partidos
-        .Where(p => p.Jugado)
-        .Select(p => p.Jornada)
-        .DefaultIfEmpty(1)
-        .Max();
+    datos.JornadaActual = ServicioExtraccion.DeterminarJornadaActual(
+        datos.Partidos.Concat(datos.CalendarioEquipo));
     datos.Novedades = DetectorNovedades.Comparar(
         null, datos, opciones.NombreEquipoObjetivo, DateTimeOffset.UtcNow);
     datos.AvisosExtraccion.Add(

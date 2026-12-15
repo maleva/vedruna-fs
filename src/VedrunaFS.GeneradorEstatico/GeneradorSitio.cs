@@ -181,13 +181,19 @@ public static class GeneradorSitio
         var sb = new StringBuilder();
         var fila = datos.Clasificacion.FirstOrDefault(
             f => EsObjetivo(f.Equipo, opciones));
+        // Último jugado y próximo por jornada y, a igualdad (o si la
+        // fuente no etiquetó jornadas), por fecha: ordenar solo por
+        // jornada con todos a 0 dejaba el primer partido de la lista
+        // como «último resultado».
         var ultimo = datos.CalendarioEquipo
             .Where(p => p.Jugado)
             .OrderByDescending(p => p.Jornada)
+            .ThenByDescending(p => p.FechaHora ?? DateTime.MinValue)
             .FirstOrDefault();
         var proximo = datos.CalendarioEquipo
             .Where(p => !p.Jugado)
             .OrderBy(p => p.Jornada)
+            .ThenBy(p => p.FechaHora ?? DateTime.MaxValue)
             .FirstOrDefault();
 
         sb.Append("<section class=\"portada\">\n");
@@ -285,7 +291,8 @@ public static class GeneradorSitio
         foreach (var grupo in jornadas)
         {
             var actual = grupo.Key == datos.JornadaActual ? " class=\"activo\"" : string.Empty;
-            sb.Append($"<a{actual} href=\"#jornada-{grupo.Key}\">J{grupo.Key}</a>\n");
+            var etiqueta = grupo.Key >= 1 ? $"J{grupo.Key}" : "J—";
+            sb.Append($"<a{actual} href=\"#jornada-{grupo.Key}\">{etiqueta}</a>\n");
         }
 
         sb.Append("</nav>\n");
@@ -293,7 +300,9 @@ public static class GeneradorSitio
         foreach (var grupo in jornadas)
         {
             sb.Append($"<section class=\"tarjeta\" id=\"jornada-{grupo.Key}\">\n");
-            sb.Append($"<h2>Jornada {grupo.Key}</h2>\n");
+            sb.Append(grupo.Key >= 1
+                ? $"<h2>Jornada {grupo.Key}</h2>\n"
+                : "<h2>Jornada por confirmar</h2>\n");
             sb.Append(TablaPartidos(grupo.ToList(), opciones, mostrarJornada: false));
             sb.Append("</section>\n");
         }
@@ -393,7 +402,9 @@ public static class GeneradorSitio
     private static string PartidoDestacado(Partido partido, OpcionesSitio opciones)
     {
         var sb = new StringBuilder();
-        sb.Append($"<p class=\"detalle\">Jornada {partido.Jornada}</p>\n");
+        sb.Append(partido.Jornada >= 1
+            ? $"<p class=\"detalle\">Jornada {partido.Jornada}</p>\n"
+            : "<p class=\"detalle\">Jornada por confirmar</p>\n");
         sb.Append("<p class=\"partido\">");
         sb.Append(NombreEquipo(partido.Local, opciones));
         sb.Append($" <span class=\"marcador\">{Marcador(partido)}</span> ");
@@ -483,7 +494,9 @@ public static class GeneradorSitio
             sb.Append($"<tr{clase}>");
             if (mostrarJornada)
             {
-                sb.Append($"<td class=\"numero\">{partido.Jornada}</td>");
+                sb.Append(partido.Jornada >= 1
+                    ? $"<td class=\"numero\">{partido.Jornada}</td>"
+                    : "<td class=\"numero\">—</td>");
             }
 
             sb.Append($"<td>{FechaHoraPartido(partido.FechaHora)}</td>");
