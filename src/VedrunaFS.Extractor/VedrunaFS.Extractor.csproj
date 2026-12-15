@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <!-- La documentación pública se escribe en español; CS1591 avisa si falta algún comentario. -->
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="HtmlAgilityPack" Version="1.11.74" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\VedrunaFS.Core\VedrunaFS.Core.csproj" />
+  </ItemGroup>
+
+</Project>
