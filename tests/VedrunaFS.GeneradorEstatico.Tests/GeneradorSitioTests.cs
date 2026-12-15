@@ -1,3 +1,4 @@
+using System.Text;
 using VedrunaFS.Core;
 using VedrunaFS.Extractor;
 using VedrunaFS.GeneradorEstatico;
@@ -274,6 +275,52 @@ public class GeneradorSitioTests
         Assert.Contains("7 - 6", portada);
         Assert.Contains("Jornada 14", portada);
         Assert.DoesNotContain("Jornada 0", portada);
+        Assert.DoesNotContain("12 - 3", portada);
+    }
+
+    [Fact]
+    public void Portada_CalendarioClubSinEtiquetas_UltimoJornada13YProximo14()
+    {
+        // Regresión de la web publicada («Jornada 8» en todo, último
+        // resultado el 12-3 de la jornada 1): el calendario del club
+        // sin etiquetas fiables se asigna por orden publicado y la
+        // portada elige último/próximo por esa jornada.
+        var html = new StringBuilder(
+            "<html><body><h1>C.D. Vedruna F.S.</h1><table>" +
+            "<tr><th>Local</th><th>Resultado</th><th>Visitante</th></tr>");
+        for (var jornada = 1; jornada <= 30; jornada++)
+        {
+            var (local, visitante, resultado) = jornada switch
+            {
+                1 => ("C.D. Vedruna F.S.", "Nawter Blanca F.S. B", "12 - 3"),
+                13 => ("E.D. Abanilla", "C.D. Vedruna F.S.", "7 - 6"),
+                14 => ("C.D. Vedruna F.S.", "F21 U.D. Roldán", "-"),
+                _ when jornada < 13 => (
+                    "C.D. Vedruna F.S.", $"Rival {jornada:00} F.S.", "2 - 1"),
+                _ => ("C.D. Vedruna F.S.", $"Rival {jornada:00} F.S.", "-"),
+            };
+            html.Append(
+                $"<tr><td>{local}</td><td>{resultado}</td><td>{visitante}</td></tr>");
+        }
+
+        html.Append("</table></body></html>");
+
+        var datos = DatosCompletos();
+        datos.CalendarioEquipo =
+            ParsersSoloFutSal.ParsearClub(html.ToString()).Calendario;
+        datos.JornadaActual = ServicioExtraccion.DeterminarJornadaActual(
+            datos.CalendarioEquipo);
+
+        var archivos = GeneradorSitio.Generar(datos, Opciones);
+        var portada = archivos["index.html"];
+
+        Assert.Equal(13, datos.JornadaActual);
+        Assert.Contains("jornada 13", portada);
+        Assert.Contains("Jornada 13", portada);
+        Assert.Contains("7 - 6", portada);
+        Assert.Contains("Jornada 14", portada);
+        Assert.Contains("F21 U.D. Roldán", portada);
+        Assert.DoesNotContain("Jornada 8", portada);
         Assert.DoesNotContain("12 - 3", portada);
     }
 }
