@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Generador del sitio estático de VedrunaFS para GitHub Pages.
+    Es una consola .NET 10 que reutiliza el extractor de SoloFutSal y los
+    modelos existentes (VedrunaFS.Extractor y, a través de él,
+    VedrunaFS.Core): no duplica lógica de extracción ni de novedades.
+    Al copiarlo al repositorio va en src/VedrunaFS.GeneradorEstatico/,
+    junto a los demás proyectos, y la referencia relativa sigue valiendo.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <!-- La documentación pública se escribe en español; CS1591 avisa si falta algún comentario. -->
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\VedrunaFS.Extractor\VedrunaFS.Extractor.csproj" />
+  </ItemGroup>
+
+</Project>
