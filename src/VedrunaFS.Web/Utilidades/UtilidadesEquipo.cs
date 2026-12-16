@@ -49,9 +49,18 @@ public static class Formato
 {
     private static readonly CultureInfo Cultura = CultureInfo.GetCultureInfo("es-ES");
 
-    /// <summary>Fecha y hora de un partido, o «Por confirmar» si no consta.</summary>
+    /// <summary>
+    /// Fecha y hora de un partido, o «—» discreto si no consta (la
+    /// columna entera se omite cuando ningún partido de la vista trae
+    /// fecha; una columna de «Por confirmar» queda fea). Las horas
+    /// 00:00 son partidos lejanos sin hora confirmada: solo la fecha.
+    /// </summary>
     public static string FechaHora(DateTime? fechaHora) =>
-        fechaHora?.ToString("ddd dd/MM/yyyy HH:mm", Cultura) ?? "Por confirmar";
+        fechaHora is not { } fecha
+            ? "—"
+            : fecha.TimeOfDay == TimeSpan.Zero
+                ? fecha.ToString("ddd dd/MM/yyyy", Cultura)
+                : fecha.ToString("ddd dd/MM/yyyy HH:mm", Cultura);
 
     /// <summary>Fecha y hora de la última extracción, o «aún sin extraer».</summary>
     public static string FechaHora(DateTimeOffset? fechaHora) =>
