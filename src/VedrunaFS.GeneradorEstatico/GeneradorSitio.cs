@@ -290,6 +290,14 @@ public static class GeneradorSitio
             .OrderBy(g => g.Key)
             .ToList();
 
+        // Columnas según la vista completa (no por jornada): si la
+        // fuente no trae ninguna fecha o ningún pabellón, la columna
+        // entera de «Por confirmar»/«—» queda fea y se omite; si solo
+        // faltan algunos, la columna se mantiene con «—» discreto.
+        var mostrarFecha = datos.Partidos.Any(p => p.FechaHora.HasValue);
+        var mostrarPabellon = datos.Partidos.Any(
+            p => !string.IsNullOrWhiteSpace(p.Pabellon));
+
         sb.Append("<nav class=\"selector-jornada\" aria-label=\"Ir a una jornada\">\n");
         foreach (var grupo in jornadas)
         {
@@ -306,7 +314,8 @@ public static class GeneradorSitio
             sb.Append(grupo.Key >= 1
                 ? $"<h2>Jornada {grupo.Key}</h2>\n"
                 : "<h2>Jornada por confirmar</h2>\n");
-            sb.Append(TablaPartidos(grupo.ToList(), opciones, mostrarJornada: false));
+            sb.Append(TablaPartidos(grupo.ToList(), opciones, mostrarJornada: false,
+                mostrarFecha, mostrarPabellon));
             sb.Append("</section>\n");
         }
 
@@ -413,11 +422,25 @@ public static class GeneradorSitio
         sb.Append($" <span class=\"marcador\">{Marcador(partido)}</span> ");
         sb.Append(NombreEquipo(partido.Visitante, opciones));
         sb.Append("</p>\n");
-        sb.Append($"<p class=\"detalle\">{FechaHoraPartido(partido.FechaHora)}" +
-                  (string.IsNullOrWhiteSpace(partido.Pabellon)
-                      ? string.Empty
-                      : " · " + Escapar(partido.Pabellon)) +
-                  "</p>\n");
+        // Detalle solo con lo que consta: sin fecha no se pinta un
+        // «Por confirmar» suelto; si tampoco hay pabellón, no hay
+        // línea de detalle.
+        var detalle = new List<string>();
+        if (partido.FechaHora.HasValue)
+        {
+            detalle.Add(FechaHoraPartido(partido.FechaHora));
+        }
+
+        if (!string.IsNullOrWhiteSpace(partido.Pabellon))
+        {
+            detalle.Add(Escapar(partido.Pabellon));
+        }
+
+        if (detalle.Count > 0)
+        {
+            sb.Append($"<p class=\"detalle\">{string.Join(" · ", detalle)}</p>\n");
+        }
+
         return sb.ToString();
     }
 
@@ -463,11 +486,19 @@ public static class GeneradorSitio
 
     /// <summary>
     /// Tabla de partidos; los del equipo objetivo van resaltados y los
-    /// pendientes atenuados.
+    /// pendientes atenuados. Las columnas Fecha y Pabellón solo se
+    /// muestran si algún partido de la vista trae ese dato (quien llama
+    /// puede fijarlo para toda la vista; si no, se deduce de esta
+    /// tabla): una columna entera de «Por confirmar» queda fea.
     /// </summary>
     private static string TablaPartidos(
-        IReadOnlyList<Partido> partidos, OpcionesSitio opciones, bool mostrarJornada)
+        IReadOnlyList<Partido> partidos, OpcionesSitio opciones, bool mostrarJornada,
+        bool? mostrarFecha = null, bool? mostrarPabellon = null)
     {
+        var conFecha = mostrarFecha ?? partidos.Any(p => p.FechaHora.HasValue);
+        var conPabellon = mostrarPabellon ??
+            partidos.Any(p => !string.IsNullOrWhiteSpace(p.Pabellon));
+
         var sb = new StringBuilder();
         sb.Append("<div class=\"tabla-envoltura\">\n<table>\n<thead><tr>");
         if (mostrarJornada)
@@ -475,8 +506,16 @@ public static class GeneradorSitio
             sb.Append("<th class=\"numero\">Jor.</th>");
         }
 
-        sb.Append("<th>Fecha</th><th>Local</th><th class=\"numero\">Resultado</th>" +
-                  "<th>Visitante</th><th>Pabellón</th>");
+        if (conFecha)
+        {
+            sb.Append("<th>Fecha</th>");
+        }
+
+        sb.Append("<th>Local</th><th class=\"numero\">Resultado</th><th>Visitante</th>");
+        if (conPabellon)
+        {
+            sb.Append("<th>Pabellón</th>");
+        }
         sb.Append("</tr></thead>\n<tbody>\n");
         foreach (var partido in partidos)
         {
@@ -502,11 +541,18 @@ public static class GeneradorSitio
                     : "<td class=\"numero\">—</td>");
             }
 
-            sb.Append($"<td>{FechaHoraPartido(partido.FechaHora)}</td>");
+            if (conFecha)
+            {
+                sb.Append($"<td>{FechaHoraPartido(partido.FechaHora)}</td>");
+            }
+
             sb.Append($"<td>{NombreEquipo(partido.Local, opciones)}</td>");
             sb.Append($"<td class=\"numero\"><strong>{Marcador(partido)}</strong></td>");
             sb.Append($"<td>{NombreEquipo(partido.Visitante, opciones)}</td>");
-            sb.Append($"<td>{Escapar(string.IsNullOrWhiteSpace(partido.Pabellon) ? "—" : partido.Pabellon)}</td>");
+            if (conPabellon)
+            {
+                sb.Append($"<td>{Escapar(string.IsNullOrWhiteSpace(partido.Pabellon) ? "—" : partido.Pabellon)}</td>");
+            }
             sb.Append("</tr>\n");
         }
 
@@ -615,19 +661,20 @@ public static class GeneradorSitio
         numero?.ToString(Cultura) ?? "—";
 
     /// <summary>
-    /// Fecha y hora de un partido en español, o «Por confirmar» si no
-    /// consta. Las horas 00:00 de SoloFutSal son partidos lejanos sin
-    /// hora confirmada: se muestra solo la fecha.
+    /// Fecha y hora de un partido en español, o «—» discreto si no
+    /// consta (la columna entera se omite cuando ningún partido de la
+    /// vista trae fecha). Las horas 00:00 de SoloFutSal son partidos
+    /// lejanos sin hora confirmada: se muestra solo la fecha.
     /// </summary>
     private static string FechaHoraPartido(DateTime? fechaHora)
     {
         if (fechaHora is not { } fecha)
         {
-            return "Por confirmar";
+            return "—";
         }
 
         return fecha.TimeOfDay == TimeSpan.Zero
-            ? fecha.ToString("ddd dd/MM/yyyy", Cultura) + " · hora por confirmar"
+            ? fecha.ToString("ddd dd/MM/yyyy", Cultura)
             : fecha.ToString("ddd dd/MM/yyyy HH:mm", Cultura);
     }
 
