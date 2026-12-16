@@ -52,8 +52,14 @@ else
                     <strong class="marcador">@Formato.Resultado(ultimo)</strong>
                     <span class="@(UtilidadesEquipo.EsEquipoObjetivo(ultimo.Visitante) ? "equipo-objetivo" : null)">@ultimo.Visitante</span>
                 </p>
+                @* Detalle solo con lo que consta: sin fecha no se
+                   pinta un «Por confirmar» suelto. *@
                 <p class="detalle">
-                    Jornada @ultimo.Jornada · @Formato.FechaHora(ultimo.FechaHora)
+                    Jornada @ultimo.Jornada
+                    @if (ultimo.FechaHora.HasValue)
+                    {
+                        <text> · @Formato.FechaHora(ultimo.FechaHora)</text>
+                    }
                     @if (!string.IsNullOrWhiteSpace(ultimo.Pabellon))
                     {
                         <text> · @ultimo.Pabellon</text>
@@ -75,8 +81,14 @@ else
                     <strong class="marcador">vs</strong>
                     <span class="@(UtilidadesEquipo.EsEquipoObjetivo(proximo.Visitante) ? "equipo-objetivo" : null)">@proximo.Visitante</span>
                 </p>
+                @* Detalle solo con lo que consta: sin fecha no se
+                   pinta un «Por confirmar» suelto. *@
                 <p class="detalle">
-                    Jornada @proximo.Jornada · @Formato.FechaHora(proximo.FechaHora)
+                    Jornada @proximo.Jornada
+                    @if (proximo.FechaHora.HasValue)
+                    {
+                        <text> · @Formato.FechaHora(proximo.FechaHora)</text>
+                    }
                     @if (!string.IsNullOrWhiteSpace(proximo.Pabellon))
                     {
                         <text> · @proximo.Pabellon</text>

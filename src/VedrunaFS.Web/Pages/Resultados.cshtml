@@ -45,26 +45,43 @@ else
         }
         else
         {
+            @* Columnas solo si algún partido de la vista trae el dato:
+               una columna entera de «Por confirmar»/«—» queda fea. *@
+            var mostrarFecha = Model.PartidosJornada.Any(p => p.FechaHora.HasValue);
+            var mostrarPabellon = Model.PartidosJornada.Any(
+                p => !string.IsNullOrWhiteSpace(p.Pabellon));
             <div class="tabla-envoltura">
                 <table>
                     <thead>
                         <tr>
-                            <th>Fecha y hora</th>
+                            @if (mostrarFecha)
+                            {
+                                <th>Fecha y hora</th>
+                            }
                             <th>Local</th>
                             <th class="numero">Resultado</th>
                             <th>Visitante</th>
-                            <th>Pabellón</th>
+                            @if (mostrarPabellon)
+                            {
+                                <th>Pabellón</th>
+                            }
                         </tr>
                     </thead>
                     <tbody>
                         @foreach (var partido in Model.PartidosJornada)
                         {
                             <tr class="@(UtilidadesEquipo.JuegaElObjetivo(partido) ? "fila-objetivo" : null)">
-                                <td>@Formato.FechaHora(partido.FechaHora)</td>
+                                @if (mostrarFecha)
+                                {
+                                    <td>@Formato.FechaHora(partido.FechaHora)</td>
+                                }
                                 <td class="@(UtilidadesEquipo.EsEquipoObjetivo(partido.Local) ? "equipo-objetivo" : null)">@partido.Local</td>
                                 <td class="numero"><strong>@Formato.Resultado(partido)</strong></td>
                                 <td class="@(UtilidadesEquipo.EsEquipoObjetivo(partido.Visitante) ? "equipo-objetivo" : null)">@partido.Visitante</td>
-                                <td>@Formato.OGuion(partido.Pabellon)</td>
+                                @if (mostrarPabellon)
+                                {
+                                    <td>@Formato.OGuion(partido.Pabellon)</td>
+                                }
                             </tr>
                         }
                     </tbody>
