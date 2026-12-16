@@ -6,7 +6,8 @@ using VedrunaFS.GeneradorEstatico;
 
 // Generador del sitio estático de VedrunaFS para GitHub Pages.
 //
-// Uso normal (lo ejecuta el workflow publicar-pages.yml cada 6 horas):
+// Uso normal (lo ejecuta el workflow publicar-pages.yml cada hora,
+// y cada media hora los fines de semana):
 //   dotnet run --project src/VedrunaFS.GeneradorEstatico -- \
 //       --salida sitio --cache datos-cache
 // Extrae de SoloFutSal con el cliente educado de siempre (pausa de 5 s,
@@ -39,6 +40,14 @@ if (argumentos is null)
 var opcionesSoloFutSal = new OpcionesSoloFutSal
 {
     DirectorioCache = argumentos.Cache,
+    // Sin vigencia de caché HTML: el workflow regenera cada hora (cada
+    // media hora el fin de semana) y cada ejecución debe pedir las
+    // páginas de nuevo para recoger el último resultado; con la vigencia
+    // por defecto de 6 horas, la web parecería actualizada sin estarlo.
+    // La copia en disco se conserva igualmente y sirve de respaldo si
+    // SoloFutSal no responde. Son 3 peticiones por ejecución, con la
+    // pausa de 5 s entre ellas que pide su robots.txt.
+    HorasCacheHtml = 0,
 };
 var almacen = new AlmacenDatos(opcionesSoloFutSal);
 

@@ -3,8 +3,9 @@
 GitHub Pages solo sirve archivos estáticos, así que la web se publica así:
 un **generador** (.NET 10, consola) extrae los datos de SoloFutSal con el
 extractor de siempre y produce el sitio HTML completo, y un **workflow de
-GitHub Actions** lo regenera y despliega en Pages **cada 6 horas** y
-cuando se lance a mano. Sin servidor, sin secretos y sin coste.
+GitHub Actions** lo regenera y despliega en Pages **cada hora** (cada media
+hora los fines de semana, cuando se juega la jornada) y cuando se lance
+a mano. Sin servidor, sin secretos y sin coste.
 
 El sitio generado trae portada del C.D. Vedruna F.S., clasificación,
 resultados por jornada, calendario del equipo, novedades y página «Sobre
@@ -20,7 +21,7 @@ Estos archivos encajan tal cual en `maleva/vedruna-fs`, respetando rutas:
 |---|---|
 | `src/VedrunaFS.GeneradorEstatico/` (csproj, `Program.cs`, `Argumentos.cs`, `GeneradorSitio.cs`, `Estilos.cs`) | El generador; referencia `VedrunaFS.Extractor` y reutiliza modelos, parsers, cliente educado y detector de novedades. |
 | `tests/VedrunaFS.GeneradorEstatico.Tests/` (+ `Fixtures/`) | Pruebas del generador sin red, con los fixtures de SoloFutSal. |
-| `.github/workflows/publicar-pages.yml` | Regenera y despliega en Pages cada 6 horas y a mano. |
+| `.github/workflows/publicar-pages.yml` | Regenera y despliega en Pages cada hora (media hora el fin de semana) y a mano. |
 | `README-PUBLICACION.md` | Este documento. |
 
 Opcional: añadir los dos proyectos nuevos a `VedrunaFS.slnx` para que
@@ -34,7 +35,9 @@ generador y caché, no código).
 2. En **Build and deployment → Source**, elige **GitHub Actions**.
 3. Lanza la primera publicación a mano: **Actions → «Publicar VedrunaFS en
    GitHub Pages» → Run workflow**. A partir de ahí se regenera solo cada
-   6 horas (minuto 17, horas UTC).
+   hora (minuto 17, horas UTC; los sábados y domingos también a y 47).
+   GitHub puede retrasar o saltarse alguna ejecución programada en horas
+   de mucha carga; el refuerzo de fin de semana acorta ese hueco.
 
 La URL resultante, si el repositorio es `maleva/vedruna-fs`, será:
 
@@ -68,8 +71,11 @@ La decisión es de Manuel; esta preparación no la toma.
 
 ## Cómo se comporta la regeneración
 
-- Extrae de SoloFutSal con pausa mínima de 5 s entre peticiones,
-  User-Agent propio y caché HTML, igual que la web Razor.
+- Extrae de SoloFutSal con pausa mínima de 5 s entre peticiones y
+  User-Agent propio, igual que la web Razor. Cada ejecución pide las
+  3 páginas de nuevo (`HorasCacheHtml = 0` en el generador): la copia
+  HTML en disco queda solo como respaldo si la fuente no responde, para
+  que la hora de actualización de la web sea la de datos recién pedidos.
 - La carpeta `datos-cache` (caché HTML + `datos.json` anterior) se
   conserva entre ejecuciones con `actions/cache`: sirve para detectar
   novedades y como copia de seguridad.
