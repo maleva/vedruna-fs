@@ -20,7 +20,8 @@ on:
   schedule:
     # Cada 6 horas, en el minuto 17 para no coincidir con la avalancha de
     # workflows en punto. Las horas son UTC.
-    - cron: '17 */6 * * *'
+    - cron: '17 * * * *'
+    - cron: '47 * * * 0,6'
   workflow_dispatch:
     inputs:
       forzar:
