@@ -323,4 +323,69 @@ public class GeneradorSitioTests
         Assert.DoesNotContain("Jornada 8", portada);
         Assert.DoesNotContain("12 - 3", portada);
     }
+
+    [Fact]
+    public void SinFechasNiPabellones_NoHayColumnasNiPorConfirmar()
+    {
+        // La fuente real no trae fechas (y apenas pabellones): una
+        // columna entera de «Por confirmar»/«—» queda fea, así que
+        // las columnas Fecha y Pabellón desaparecen de las tablas y
+        // la portada no pinta el detalle vacío.
+        var datos = DatosCompletos();
+        foreach (var partido in datos.Partidos)
+        {
+            partido.FechaHora = null;
+            partido.Pabellon = null;
+        }
+
+        var archivos = GeneradorSitio.Generar(datos, Opciones);
+
+        foreach (var pagina in new[]
+                 {
+                     archivos["index.html"],
+                     archivos["resultados.html"],
+                     archivos["calendario.html"],
+                 })
+        {
+            Assert.DoesNotContain("<th>Fecha</th>", pagina);
+            Assert.DoesNotContain("<th>Pabellón</th>", pagina);
+            Assert.DoesNotContain("Por confirmar", pagina);
+        }
+
+        // Los partidos se siguen viendo: jornada, equipos y marcador.
+        Assert.Contains("Jornada 13", archivos["index.html"]);
+        Assert.Contains("7 - 6", archivos["resultados.html"]);
+        Assert.Contains("F21 U.D. Roldán", archivos["calendario.html"]);
+    }
+
+    [Fact]
+    public void ConAlgunaFechaYPabellon_LasColumnasAparecenConGuionDiscreto()
+    {
+        // Si solo faltan algunos datos, las columnas se mantienen y
+        // la celda sin dato lleva «—», no «Por confirmar» repetido.
+        var datos = DatosCompletos();
+        datos.Partidos[0].FechaHora = null; // último resultado sin fecha
+        datos.Partidos[1].Pabellon = null;  // próximo sin pabellón
+
+        var archivos = GeneradorSitio.Generar(datos, Opciones);
+
+        foreach (var pagina in new[]
+                 {
+                     archivos["resultados.html"],
+                     archivos["calendario.html"],
+                 })
+        {
+            Assert.Contains("<th>Fecha</th>", pagina);
+            Assert.Contains("<th>Pabellón</th>", pagina);
+            Assert.Contains("<td>—</td>", pagina);
+            Assert.DoesNotContain("Por confirmar", pagina);
+        }
+
+        // Portada: el último resultado muestra su pabellón sin fecha
+        // inventada, y el próximo su fecha sin pabellón.
+        var portada = archivos["index.html"];
+        Assert.Contains("Pabellón Municipal de Abanilla", portada);
+        Assert.Contains("17/12/2026", portada);
+        Assert.DoesNotContain("Por confirmar", portada);
+    }
 }
