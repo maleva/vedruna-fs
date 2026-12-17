@@ -50,6 +50,23 @@ public static class GeneradorSitio
     private static readonly TimeZoneInfo ZonaMadrid =
         TimeZoneInfo.FindSystemTimeZoneById("Europe/Madrid");
 
+    /// <summary>
+    /// Avisos manuales de un solo día: fecha/hora de un partido concreto
+    /// que SoloFutSal no publica y que Manuel confirma a mano. Cada aviso
+    /// lleva su fecha de caducidad incorporada —solo se pinta si el sitio
+    /// se genera ese día en hora de Madrid y el próximo partido sigue
+    /// siendo ese, sin jugar—, así la regeneración automática cada hora
+    /// lo conserva durante el día y al día siguiente desaparece solo,
+    /// sin quedar como dato falso ni tocar la fuente.
+    /// </summary>
+    private static readonly (DateOnly Fecha, int Jornada, string Rival, string Texto)[]
+        AvisosManuales =
+        {
+            // Jueves 17-12-2026, jornada 14 en casa contra el Roldán,
+            // confirmado por Manuel; SoloFutSal no da la hora.
+            (new DateOnly(2026, 12, 17), 14, "Roldan", "Hoy 21:20"),
+        };
+
     /// <summary>Páginas del menú principal: archivo generado y texto visible.</summary>
     private static readonly (string Archivo, string Texto)[] Menu =
     {
@@ -426,7 +443,11 @@ public static class GeneradorSitio
         // «Por confirmar» suelto; si tampoco hay pabellón, no hay
         // línea de detalle.
         var detalle = new List<string>();
-        if (partido.FechaHora.HasValue)
+        if (AvisoManual(partido, opciones) is { } aviso)
+        {
+            detalle.Add(Escapar(aviso));
+        }
+        else if (partido.FechaHora.HasValue)
         {
             detalle.Add(FechaHoraPartido(partido.FechaHora));
         }
@@ -442,6 +463,36 @@ public static class GeneradorSitio
         }
 
         return sb.ToString();
+    }
+
+    /// <summary>
+    /// Texto del aviso manual vigente para este partido, o <c>null</c> si
+    /// no hay ninguno: el aviso solo vale el día indicado en hora de
+    /// Madrid, para esa jornada y ese rival, y mientras el partido siga
+    /// sin jugar. En cuanto el resultado entra en SoloFutSal, el aviso
+    /// deja de pintarse aunque aún sea el mismo día.
+    /// </summary>
+    private static string? AvisoManual(Partido partido, OpcionesSitio opciones)
+    {
+        if (partido.Jugado)
+        {
+            return null;
+        }
+
+        var hoyMadrid = DateOnly.FromDateTime(
+            TimeZoneInfo.ConvertTime(opciones.GeneradoEl, ZonaMadrid).DateTime);
+        foreach (var aviso in AvisosManuales)
+        {
+            var esEsePartido = aviso.Jornada == partido.Jornada &&
+                (SinAcentos(partido.Local).Contains(aviso.Rival, StringComparison.OrdinalIgnoreCase) ||
+                 SinAcentos(partido.Visitante).Contains(aviso.Rival, StringComparison.OrdinalIgnoreCase));
+            if (aviso.Fecha == hoyMadrid && esEsePartido)
+            {
+                return aviso.Texto;
+            }
+        }
+
+        return null;
     }
 
     /// <summary>

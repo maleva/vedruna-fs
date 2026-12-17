@@ -358,6 +358,56 @@ public class GeneradorSitioTests
         Assert.Contains("F21 U.D. Roldán", archivos["calendario.html"]);
     }
 
+    /// <summary>Opciones generadas un día concreto a las 08:00 UTC (09:00 en Madrid).</summary>
+    private static OpcionesSitio OpcionesEl(int dia) => Opciones with
+    {
+        GeneradoEl = new DateTimeOffset(2026, 12, dia, 8, 0, 0, TimeSpan.Zero),
+    };
+
+    /// <summary>Datos como los reales: SoloFutSal no da la fecha del próximo partido.</summary>
+    private static DatosCompeticion DatosSinFechaProximo()
+    {
+        var datos = DatosCompletos();
+        datos.Partidos[1].FechaHora = null;
+        return datos;
+    }
+
+    [Fact]
+    public void AvisoManual_ElDiaDelPartido_SeVeHoy2120JuntoAlProximo()
+    {
+        // Jueves 17-12-2026, jornada 14 contra el Roldán a las 21:20,
+        // confirmado a mano porque SoloFutSal no publica la hora.
+        var portada = GeneradorSitio.Generar(DatosSinFechaProximo(), OpcionesEl(17))["index.html"];
+
+        Assert.Contains("Hoy 21:20", portada);
+        Assert.Contains("F21 U.D. Roldán", portada);
+        Assert.Contains("Pabellón Ramón Solano Lozano", portada);
+    }
+
+    [Fact]
+    public void AvisoManual_AlDiaSiguiente_CaducaSolo()
+    {
+        // La regeneración del 18 ya no pinta el aviso: no queda como
+        // dato falso y no hay que acordarse de quitarlo a mano.
+        var portada = GeneradorSitio.Generar(DatosSinFechaProximo(), OpcionesEl(18))["index.html"];
+
+        Assert.DoesNotContain("Hoy 21:20", portada);
+        Assert.Contains("F21 U.D. Roldán", portada);
+    }
+
+    [Fact]
+    public void AvisoManual_ConElResultadoYaEnLaFuente_DesapareceEsaMismaNoche()
+    {
+        var datos = DatosSinFechaProximo();
+        datos.Partidos[1].GolesLocal = 5;
+        datos.Partidos[1].GolesVisitante = 3;
+
+        var portada = GeneradorSitio.Generar(datos, OpcionesEl(17))["index.html"];
+
+        Assert.DoesNotContain("Hoy 21:20", portada);
+        Assert.Contains("5 - 3", portada);
+    }
+
     [Fact]
     public void ConAlgunaFechaYPabellon_LasColumnasAparecenConGuionDiscreto()
     {
